@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+{% block title %}Checkout &amp; Pay{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-lg-7 col-xl-6 mf-animate-in">
+      <div class="mf-stepper mb-3 overflow-auto pb-1">
+        <div class="mf-step done"><span class="step-num"><i class="bi bi-check"></i></span><span>Route</span></div>
+        <div class="mf-step active"><span class="step-num">2</span><span>Payment</span></div>
+        <div class="mf-step"><span class="step-num">3</span><span>QR Ticket</span></div>
+      </div>
+
+      <div class="mf-card p-3 p-md-4 mb-3">
+        <!-- Trip & Fare Header -->
+        <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
+          <div>
+            <span class="badge bg-navy text-aqua op-mono mb-1">{{ ticket.ticket_reference }}</span>
+            <h5 class="fw-bold mb-0">{{ ticket.source_station.station_name }} &rarr; {{ ticket.destination_station.station_name }}</h5>
+            <div class="text-muted small">{{ ticket.get_trip_type_display }} &bull; {{ ticket.passenger_count }} Pax &bull; {{ ticket.station_hops }} stops</div>
+          </div>
+          <div class="text-end">
+            <div class="text-muted small">Total Payable</div>
+            <div class="fs-3 fw-bold text-mf-dark op-mono">₹{{ ticket.total_fare }}</div>
+          </div>
+        </div>
+
+        {% if not ticket.promo_code %}
+        <form method="post" class="row g-2 align-items-center mb-3 p-2 bg-light border rounded-3">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="apply_promo">
+          <div class="col-auto small fw-semibold"><i class="bi bi-tag-fill text-mf me-1"></i>Promo:</div>
+          <div class="col"><input type="text" name="promo_code" class="form-control form-control-sm text-uppercase" placeholder="Try NAGPUR10"></div>
+          <div class="col-auto"><button type="submit" class="btn btn-xs btn-mf-outline">Apply</button></div>
+        </form>
+        {% endif %}
+
+        {% if wallet %}
+        <!-- Smart Wallet Option (Signed-In Passengers) -->
+        <div class="p-3 bg-mf-soft border border-warning rounded-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <div class="fw-bold small text-dark"><i class="bi bi-wallet2 text-mf me-1"></i>OrangePulse Smart Wallet ({{ wallet_discount_pct }}% Off)</div>
+            <div class="small text-muted">Balance: <strong class="op-mono text-dark">₹{{ wallet.balance }}</strong> &bull; Pay only <strong class="text-mf-dark op-mono">₹{{ wallet_payable }}</strong></div>
+          </div>
+          {% if wallet.balance >= wallet_payable %}
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="wallet_pay">
+            <button type="submit" class="btn btn-sm btn-mf fw-semibold">
+              Pay ₹{{ wallet_payable }} via Wallet
+            </button>
+          </form>
+          {% else %}
+          <a href="{% url 'payments:wallet' %}" class="btn btn-xs btn-mf-outline">Top Up Wallet</a>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- Clean UPI / Card / Wallet Payment Form -->
+        <form method="post" id="demoPaymentForm">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="gateway_pay">
+          <input type="hidden" name="outcome" id="demoOutcomeInput" value="SUCCESS">
+
+          <label class="form-label fw-semibold small mb-2">Choose Payment Method (DEMO)</label>
+          <div class="row g-2 mb-3">
+            {% for val, label in methods %}
+            <div class="col-sm-4">
+              <label class="mf-pay-option d-flex align-items-center gap-2 w-100 h-100">
+                <input type="radio" name="payment_method" value="{{ val }}" class="form-check-input mt-0 pay-method-radio" {% if forloop.first %}checked{% endif %}>
+                <div>
+                  <div class="small fw-bold">{{ label|cut:"Simulated "|cut:" (DEMO)" }}</div>
+                  <div class="text-muted" style="font-size:0.68rem;">Instant QR</div>
+                </div>
+              </label>
+            </div>
+            {% endfor %}
+          </div>
+
+          <div id="payPreviewBox" class="p-3 bg-light border rounded-3 mb-3 small">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="fw-bold text-dark"><i class="bi bi-upi text-mf me-1"></i>UPI Instant Pay (GPay / PhonePe / Paytm)</div>
+                <div class="text-muted">VPA: <code>orangepulse.nagpur@demo-upi</code></div>
+              </div>
+              <span class="badge bg-success-subtle text-success op-mono">DEMO SAFE</span>
+            </div>
+          </div>
+
+          <button type="button" data-outcome="SUCCESS" class="btn btn-mf w-100 py-2 fs-6 demo-pay-trigger">
+            <i class="bi bi-lock-fill me-1"></i>Pay ₹{{ ticket.total_fare }} &amp; Get QR Ticket
+          </button>
+
+          <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top" style="font-size:0.74rem;">
+            <button type="button" data-outcome="FAILED" class="btn btn-link btn-sm text-muted p-0 text-decoration-none demo-pay-trigger">
+              Test Payment Decline
+            </button>
+            <a href="{% url 'tickets:book' %}" class="text-muted text-decoration-none">Cancel &amp; Change Route</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="mfPayOverlay" class="mf-processing-overlay d-none">
+  <div class="mf-card p-4 text-center" style="max-width:320px;">
+    <div class="spinner-border text-mf mb-2" role="status"></div>
+    <h6 class="fw-bold mb-1">Confirming Nagpur Metro Pay</h6>
+    <p class="small text-muted mb-0">Generating your QR pass &amp; platform guide...</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const form = document.getElementById('demoPaymentForm');
+  const outcomeInput = document.getElementById('demoOutcomeInput');
+  const overlay = document.getElementById('mfPayOverlay');
+  const previewBox = document.getElementById('payPreviewBox');
+
+  document.querySelectorAll('.pay-method-radio').forEach(r => {
+    r.addEventListener('change', function () {
+      if (!previewBox) return;
+      if (r.value === 'DEMO_CARD') {
+        previewBox.innerHTML = `
+          <div class="d-flex justify-content-between align-items-center">
+            <div><div class="fw-bold text-dark"><i class="bi bi-credit-card-fill text-mf me-1"></i>Demo Card</div>
+            <div class="text-muted op-mono">4242 &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; 4242 &bull; Exp 12/29</div></div>
+            <span class="badge bg-success-subtle text-success op-mono">DEMO SAFE</span>
+          </div>`;
+      } else if (r.value === 'DEMO_WALLET') {
+        previewBox.innerHTML = `
+          <div class="d-flex justify-content-between align-items-center">
+            <div><div class="fw-bold text-dark"><i class="bi bi-phone-fill text-mf me-1"></i>External Wallet (Paytm / Amazon Pay)</div>
+            <div class="text-muted">Instant one-tap demo verification</div></div>
+            <span class="badge bg-success-subtle text-success op-mono">DEMO SAFE</span>
+          </div>`;
+      } else {
+        previewBox.innerHTML = `
+          <div class="d-flex justify-content-between align-items-center">
+            <div><div class="fw-bold text-dark"><i class="bi bi-qr-code text-mf me-1"></i>UPI Instant Pay (GPay / PhonePe / Paytm)</div>
+            <div class="text-muted">VPA: <code>orangepulse.nagpur@demo-upi</code></div></div>
+            <span class="badge bg-success-subtle text-success op-mono">DEMO SAFE</span>
+          </div>`;
+      }
+    });
+  });
+
+  document.querySelectorAll('.demo-pay-trigger').forEach(btn => {
+    btn.addEventListener('click', function () {
+      outcomeInput.value = btn.dataset.outcome;
+      overlay.classList.remove('d-none');
+      setTimeout(() => form.submit(), 350);
+    });
+  });
+});
+</script>
+{% endblock %}

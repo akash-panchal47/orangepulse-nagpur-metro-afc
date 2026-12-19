@@ -1,0 +1,70 @@
+{% extends 'layouts/portal_base.html' %}
+{% block title %}Route Stations - {{ route.route_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <a href="{% url 'dashboard:routes' %}" class="small text-decoration-none text-mf-dark">&larr; Back to Routes</a>
+    <h2 class="fw-bold mb-0">{{ route.route_name }} ({{ route.route_code }})</h2>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="mf-card p-4">
+      <h5 class="fw-bold mb-3">Add Station to Sequence</h5>
+      <form method="post">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger small">{{ form.non_field_errors.0 }}</div>
+        {% endif %}
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Station</label>
+          {{ form.station }}
+          {% if form.station.errors %}<div class="text-danger small">{{ form.station.errors.0 }}</div>{% endif %}
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Sequence Number</label>
+          {{ form.sequence_number }}
+          {% if form.sequence_number.errors %}<div class="text-danger small">{{ form.sequence_number.errors.0 }}</div>{% endif %}
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Distance from Origin (km)</label>
+          {{ form.distance_from_origin }}
+        </div>
+        <button type="submit" class="btn btn-mf w-100">Add Station</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="mf-card overflow-hidden">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead class="table-light">
+          <tr><th>Seq #</th><th>Station</th><th>Code</th><th>Distance (km)</th><th class="text-end">Remove</th></tr>
+        </thead>
+        <tbody>
+          {% for rs in route_stations %}
+          <tr>
+            <td class="fw-bold">#{{ rs.sequence_number }}</td>
+            <td class="fw-semibold">{{ rs.station.station_name }}</td>
+            <td><span class="badge bg-mf-soft text-mf-dark">{{ rs.station.station_code }}</span></td>
+            <td class="tabular-nums">{{ rs.distance_from_origin }} km</td>
+            <td class="text-end">
+              <form method="post" class="d-inline" onsubmit="return confirm('Remove station from route?');">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="remove">
+                <input type="hidden" name="route_station_id" value="{{ rs.id }}">
+                <button type="submit" class="btn btn-xs btn-outline-danger">Remove</button>
+              </form>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="text-center py-4 text-muted">No stations in this route yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,212 @@
+{% extends 'layouts/portal_base.html' %}
+{% load static %}
+{% block title %}Station Counter Ticket Desk{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-3 border-bottom">
+  <div>
+    <span class="badge bg-navy text-aqua mb-1 op-mono">WALK-IN COUNTER TICKETING</span>
+    <h3 class="fw-bold mb-0">Station Ticket Counter &mdash; {{ station.station_name }} ({{ station.station_code }})</h3>
+    <p class="text-muted small mb-0">Issue instant QR tickets for commuters without requiring account registration.</p>
+  </div>
+  <a href="{% url 'afc:operator_console' %}?station_id={{ station.station_id }}" class="btn btn-sm btn-light border">
+    &larr; Back to Station Console
+  </a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="mf-card p-3 p-md-4">
+      <h5 class="fw-bold mb-3"><i class="bi bi-printer-fill text-mf me-2"></i>Issue Walk-In QR Ticket</h5>
+      <form method="post" id="counterTicketForm">
+        {% csrf_token %}
+        <input type="hidden" name="station_id" value="{{ station.station_id }}">
+
+        <div class="mb-2">
+          <label class="form-label small fw-semibold mb-1">Origin Station</label>
+          {% if is_admin %}
+          <select name="source_station" id="counterSrc" class="form-select form-select-sm" required>
+            {% for st in stations %}
+            <option value="{{ st.station_id }}" {% if st.station_id == station.station_id %}selected{% endif %}>{{ st.station_name }} ({{ st.station_code }})</option>
+            {% endfor %}
+          </select>
+          {% else %}
+          <input type="hidden" name="source_station" id="counterSrc" value="{{ station.station_id }}">
+          <input type="text" class="form-control form-control-sm bg-light fw-bold" value="{{ station.station_name }} ({{ station.station_code }})" readonly>
+          {% endif %}
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label small fw-semibold mb-1">Destination Station</label>
+          <select name="destination_station" id="counterDst" class="form-select form-select-sm" required>
+            <option value="">Select Destination...</option>
+            {% for st in stations %}
+            {% if st.station_id != station.station_id or is_admin %}
+            <option value="{{ st.station_id }}">{{ st.station_name }} ({{ st.station_code }})</option>
+            {% endif %}
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold mb-1">Trip Type</label>
+            <select name="trip_type" id="counterTrip" class="form-select form-select-sm">
+              <option value="SINGLE">One-Way (Jana)</option>
+              <option value="RETURN">Round Trip (Save 10%)</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold mb-1">Passengers</label>
+            <input type="number" name="passenger_count" id="counterPax" class="form-control form-control-sm" min="1" max="10" value="1">
+          </div>
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold mb-1">Commuter Name (Opt.)</label>
+            <input type="text" name="guest_name" class="form-control form-control-sm" placeholder="Walk-in passenger">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold mb-1">Mobile (Opt.)</label>
+            <input type="text" name="guest_phone" class="form-control form-control-sm" placeholder="For lookup">
+          </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small fw-semibold mb-1">Counter Payment</label>
+            <select name="payment_method" class="form-select form-select-sm">
+              <option value="COUNTER_CASH">Counter Cash (DEMO)</option>
+              <option value="COUNTER_UPI">Counter UPI QR (DEMO)</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold mb-1">Promo Code (Opt.)</label>
+            <input type="text" name="promo_code" id="counterPromo" class="form-control form-control-sm text-uppercase" placeholder="NAGPUR10">
+          </div>
+        </div>
+
+        <div id="counterFareBox" class="p-2 px-3 bg-navy text-white rounded-3 mb-3 d-none">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <div class="small text-aqua" id="counterRouteSummary"></div>
+              <div class="text-secondary" style="font-size:0.72rem;" id="counterHopsDist"></div>
+            </div>
+            <div class="fs-5 fw-bold text-mf op-mono">₹<span id="counterFareTotal"></span></div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-mf w-100">
+          <i class="bi bi-qr-code me-1"></i>Collect Payment &amp; Issue QR Ticket
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    {% if issued_ticket %}
+    <div class="mf-card p-3 p-md-4 mb-3" style="border-top: 4px solid var(--mf-success);">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <span class="badge bg-success mb-1">ISSUED &amp; ACTIVE AT COUNTER</span>
+          <h4 class="fw-bold mb-0 op-mono">{{ issued_ticket.ticket_reference }}</h4>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="{% url 'tickets:detail' issued_ticket.ticket_reference %}" class="btn btn-sm btn-mf">Open Live Screen</a>
+          <a href="{% url 'tickets:download_qr' issued_ticket.ticket_reference %}" class="btn btn-sm btn-mf-outline">Download QR</a>
+        </div>
+      </div>
+      <div class="row align-items-center g-3">
+        <div class="col-md-7 small">
+          <div><strong>Route:</strong> {{ issued_ticket.source_station.station_name }} &rarr; {{ issued_ticket.destination_station.station_name }}</div>
+          <div><strong>Commuter:</strong> {{ issued_ticket.passenger_display_name }} ({{ issued_ticket.passenger_count }} Pax)</div>
+          <div><strong>Fare Collected:</strong> <span class="fw-bold text-mf-dark op-mono">₹{{ issued_ticket.total_fare }}</span> ({{ issued_payment.get_payment_method_display }})</div>
+          <div class="text-muted mt-1">{{ issued_ticket.route_summary }}</div>
+        </div>
+        <div class="col-md-5 text-center">
+          {% if issued_ticket.qr_image %}
+          <img src="{{ issued_ticket.qr_image.url }}" alt="QR" class="img-fluid border p-1 bg-white" style="max-width: 150px;">
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="mf-card p-3 p-md-4">
+      <h5 class="fw-bold mb-3">Recent Counter-Issued Tickets</h5>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr><th>Ticket ID</th><th>Commuter</th><th>Route</th><th>Fare</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for t in recent_counter %}
+            <tr>
+              <td class="fw-bold op-mono">{{ t.ticket_reference }}</td>
+              <td>{{ t.passenger_display_name }}</td>
+              <td>{{ t.source_station.station_code }} &rarr; {{ t.destination_station.station_code }}</td>
+              <td class="op-mono">₹{{ t.total_fare }}</td>
+              <td><span class="badge-status status-{{ t.status }}">{{ t.get_status_display }}</span></td>
+              <td class="text-end"><a href="{% url 'tickets:detail' t.ticket_reference %}" class="btn btn-xs btn-light border">QR</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-3">No counter tickets issued yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{{ stations_line_data|json_script:"counter-stations-lines" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/station_picker.js' %}?v=3.0"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const srcEl = document.getElementById('counterSrc');
+  const dstEl = document.getElementById('counterDst');
+  const lineEl = document.getElementById('counter-stations-lines');
+  if (lineEl && window.OrangeStationPicker) {
+    const stationsData = JSON.parse(lineEl.textContent);
+    if (srcEl && srcEl.tagName === 'SELECT') {
+      OrangeStationPicker.attach(srcEl, stationsData, { placeholder: 'Search Origin...' });
+    }
+    OrangeStationPicker.attach(dstEl, stationsData, { pairedOriginSelect: srcEl, placeholder: 'Search Destination...' });
+  }
+  const tripEl = document.getElementById('counterTrip');
+  const paxEl = document.getElementById('counterPax');
+  const promoEl = document.getElementById('counterPromo');
+  const boxEl = document.getElementById('counterFareBox');
+
+  async function calcCounterFare() {
+    if (!srcEl.value || !dstEl.value || srcEl.value === dstEl.value) {
+      boxEl.classList.add('d-none');
+      return;
+    }
+    const res = await MetroFlow.apiFetch('/api/fares/calculate/', {
+      method: 'POST',
+      body: JSON.stringify({
+        source_station_id: parseInt(srcEl.value, 10),
+        destination_station_id: parseInt(dstEl.value, 10),
+        passenger_count: parseInt(paxEl.value || '1', 10),
+        trip_type: tripEl.value,
+        promo_code: promoEl.value.trim()
+      })
+    });
+    if (res.ok) {
+      document.getElementById('counterRouteSummary').textContent = res.data.route_summary;
+      document.getElementById('counterHopsDist').textContent = `${res.data.station_hops} stops • ${res.data.distance_km} km`;
+      document.getElementById('counterFareTotal').textContent = res.data.total_fare;
+      boxEl.classList.remove('d-none');
+    } else {
+      boxEl.classList.add('d-none');
+    }
+  }
+
+  [srcEl, dstEl, tripEl, paxEl, promoEl].forEach(el => el && el.addEventListener('change', calcCounterFare));
+});
+</script>
+{% endblock %}

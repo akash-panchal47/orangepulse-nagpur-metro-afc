@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Live Metro Screen — Nagpur PIS{% endblock %}
+
+{% block content %}
+<section class="mf-hero py-4">
+  <div class="mf-hero-grid"></div>
+  <div class="container position-relative" style="z-index: 1;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+      <div>
+        <div class="d-inline-flex align-items-center gap-2 px-2 py-1 mb-2 small fw-semibold rounded-2"
+             style="background: rgba(6,182,212,0.14); border: 1px solid rgba(6,182,212,0.35); color: #67E8F9; font-size: 0.74rem;">
+          <span class="mf-live-dot"></span>
+          <span>NAGPUR METRO PASSENGER INFORMATION SYSTEM (LIVE PIS)</span>
+        </div>
+        <h1 class="fw-bold mb-1">Live Train Tracker &amp; Destination Screen</h1>
+        <p class="text-light opacity-75 small mb-0">Real-time animated view of where each Orange &amp; Aqua Line train is right now and where it is heading.</p>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="mf-hero-stat text-center px-3 py-2">
+          <div class="text-secondary" style="font-size:0.65rem;">NAGPUR TIME</div>
+          <div class="fw-bold text-aqua op-mono" id="pisClock">{{ live_snapshot.server_time_display }}</div>
+        </div>
+        <div class="mf-hero-stat text-center px-3 py-2">
+          <div class="text-secondary" style="font-size:0.65rem;">ACTIVE TRAINS</div>
+          <div class="fw-bold text-mf op-mono" id="pisTrainsCount">{{ live_snapshot.network.active_trains }}</div>
+        </div>
+        <div class="mf-hero-stat text-center px-3 py-2">
+          <div class="text-secondary" style="font-size:0.65rem;">RIDERS IN TRANSIT</div>
+          <div class="fw-bold text-success op-mono" id="pisRidersCount">{{ live_snapshot.network.in_transit_riders }}</div>
+        </div>
+        <a href="{% url 'tickets:book' %}" class="btn btn-mf">
+          <i class="bi bi-ticket-perforated-fill me-1"></i>Book Ticket
+        </a>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Live PIS Grid -->
+    <div class="row g-3">
+      <!-- Interactive Nagpur Schematic Map -->
+      <div class="col-lg-7">
+        <div class="op-pis-screen h-100 d-flex flex-column">
+          <div class="op-pis-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 small fw-bold">
+              <i class="bi bi-diagram-3-fill text-mf"></i>
+              <span>NAGPUR LIVE CORRIDOR RADAR</span>
+            </div>
+            <div class="d-flex align-items-center gap-3 small" style="font-size:0.74rem;">
+              <span><span class="d-inline-block rounded-circle me-1" style="width:9px;height:9px;background:#F97316;"></span>Orange Line</span>
+              <span><span class="d-inline-block rounded-circle me-1" style="width:9px;height:9px;background:#06B6D4;"></span>Aqua Line</span>
+              <span><span class="d-inline-block rounded-circle me-1" style="width:9px;height:9px;background:#FACC15;"></span>Sitabuldi Interchange</span>
+            </div>
+          </div>
+
+          <div class="p-2 p-md-3 flex-grow-1 d-flex flex-column justify-content-between">
+            <div class="op-svg-map-wrap">
+              <svg id="pisMapSvg" viewBox="0 0 920 500" class="w-100" style="height:auto; min-height:310px;" aria-label="Nagpur Metro Live Map"></svg>
+            </div>
+
+            <!-- Selected Station Inspector -->
+            <div id="pisStationInspector" class="mt-2 p-2 px-3 rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2"
+                 style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">
+              <div class="small">
+                <span class="text-aqua fw-bold"><i class="bi bi-cursor-fill me-1"></i>Click any station on the map</span>
+                <span class="text-light opacity-75">to inspect incoming trains or start booking from that stop.</span>
+              </div>
+              <a href="{% url 'tickets:book' %}" id="pisQuickBookLink" class="btn btn-xs btn-mf">Book Now</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Trains Feed ("Abhi Train Kaha Hai") -->
+      <div class="col-lg-5">
+        <div class="op-pis-screen h-100 d-flex flex-column">
+          <div class="op-pis-header d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-2 small fw-bold">
+              <span class="mf-live-dot"></span>
+              <span>LIVE TRAINS &amp; NEXT STOP ETA</span>
+            </div>
+            <span class="badge bg-dark border border-secondary text-aqua op-mono" style="font-size:0.68rem;">AUTO-SYNC 4s</span>
+          </div>
+          <div class="p-3 flex-grow-1 overflow-auto" id="pisTrainsContainer" style="max-height: 460px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full-Width In-Train Coach Display Strip -->
+    <div class="op-pis-screen mt-3">
+      <div class="op-pis-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 small fw-bold">
+          <i class="bi bi-tv-fill text-aqua"></i>
+          <span>IN-COACH ROUTE DISPLAY SCREEN (DESTINATION &amp; STOPS)</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <label class="small text-secondary mb-0" for="pisCoachTrainSelect">Select Train:</label>
+          <select id="pisCoachTrainSelect" class="form-select form-select-sm bg-dark text-white border-secondary" style="width:auto; min-width:240px;"></select>
+        </div>
+      </div>
+      <div class="p-3">
+        <div id="pisCoachStrip" class="op-coach-strip"></div>
+      </div>
+    </div>
+  </div>
+</section>
+{{ live_snapshot|json_script:"pis-initial-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/nagpur_live_screen.js' %}?v=3.0"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const initialEl = document.getElementById('pis-initial-data');
+  const initialData = initialEl ? JSON.parse(initialEl.textContent) : null;
+  const inspectorEl = document.getElementById('pisStationInspector');
+
+  NagpurLiveScreen.mountDashboard({
+    initialData,
+    trainsContainer: document.getElementById('pisTrainsContainer'),
+    svgMap: document.getElementById('pisMapSvg'),
+    coachStrip: document.getElementById('pisCoachStrip'),
+    coachTrainSelect: document.getElementById('pisCoachTrainSelect'),
+    clockEl: document.getElementById('pisClock'),
+    ridersEl: document.getElementById('pisRidersCount'),
+    trainsCountEl: document.getElementById('pisTrainsCount'),
+    onStationSelect: async function (st) {
+      if (!inspectorEl) return;
+      const esc = MetroFlow.escapeHtml;
+      inspectorEl.innerHTML = `<div class="small text-aqua">Loading next trains for <strong>${esc(st.station_name)}</strong>...</div>`;
+      let arrivalsHtml = '';
+      try {
+        const res = await fetch(`/api/routes/station-arrivals/${encodeURIComponent(st.station_code)}/`);
+        if (res.ok) {
+          const data = await res.json();
+          arrivalsHtml = (data.arrivals || []).slice(0, 4).map(a => `
+            <span class="badge bg-dark border border-secondary text-light op-mono" style="font-size:0.68rem;">
+              <span style="color:${esc(a.line_color)};">${esc(a.train_id)}</span> &rarr; ${esc(a.direction_label.replace('Towards ', ''))}: <strong class="text-aqua">${esc(a.eta_display)}</strong> (${esc(a.platform)})
+            </span>
+          `).join('');
+        }
+      } catch (_) {}
+
+      inspectorEl.innerHTML = `
+        <div class="d-flex flex-column gap-1">
+          <div class="small">
+            <span class="badge bg-mf text-white op-mono me-1">${esc(st.station_code)}</span>
+            <strong class="text-white">${esc(st.station_name)}</strong>
+            ${st.colony_name ? `<span class="text-light opacity-75 ms-1">(${esc(st.colony_name)})</span>` : ''}
+          </div>
+          <div class="d-flex flex-wrap gap-1">${arrivalsHtml || '<span class="text-secondary small">Checking schedule...</span>'}</div>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="{% url 'tickets:book' %}?source=${encodeURIComponent(st.station_id)}" class="btn btn-xs btn-mf">
+            Book from ${esc(st.station_code)} &rarr;
+          </a>
+        </div>
+      `;
+    }
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,236 @@
+{% extends 'layouts/portal_base.html' %}
+{% load static %}
+{% block title %}AFC Exit Gate{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <span class="badge bg-navy text-white mb-1">AFC EXIT GATE</span>
+    <h2 class="fw-bold mb-0">{{ station.station_name }} ({{ station.station_code }})</h2>
+  </div>
+  {% if stations|length > 1 %}
+  <form method="get" class="d-flex align-items-center gap-2">
+    <select name="station_id" class="form-select form-select-sm" onchange="this.form.submit()">
+      {% for st in stations %}
+      <option value="{{ st.station_id }}" {% if st.station_id == station.station_id %}selected{% endif %}>{{ st.station_name }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  {% endif %}
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="mf-card p-4">
+      <div class="row g-3 mb-3 align-items-end">
+        <div class="col-md-6">
+          <label class="form-label fw-bold small">Select Exit Gate</label>
+          <select id="afcGateSelect" class="form-select form-select-sm">
+            {% for g in gates %}
+            <option value="{{ g.id }}">{{ g.gate_code }} ({{ g.get_status_display }})</option>
+            {% empty %}
+            <option value="">No exit gates configured for this station</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6 d-flex justify-content-md-end align-items-center gap-3">
+          <label class="form-check form-switch small mb-0">
+            <input class="form-check-input" type="checkbox" id="afcSoundToggle" checked>
+            <span class="form-check-label">Gate Sound</span>
+          </label>
+          <span id="afcCamStatus" class="badge bg-secondary">Camera Standby</span>
+        </div>
+      </div>
+
+      {% if in_progress_tickets %}
+      <div class="p-2 bg-light border mb-3">
+        <div class="small fw-bold text-muted mb-1"><i class="bi bi-lightning-charge-fill text-mf me-1"></i>In-Transit Riders Exiting at {{ station.station_code }} (1-Click Tap):</div>
+        <div class="d-flex flex-wrap gap-1">
+          {% for it in in_progress_tickets %}
+          <button type="button" class="btn btn-xs btn-mf-outline quick-tap-ticket" data-ref="{{ it.ticket_reference }}">
+            {{ it.ticket_reference }} &bull; {{ it.source_station.station_code }}&rarr;{{ it.destination_station.station_code }}
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      {% if not gates %}
+      <div class="alert alert-warning small rounded-3">
+        No Exit gates exist for {{ station.station_name }} yet. Run <code>seed_demo_data</code> or add an Exit gate in Django Admin.
+      </div>
+      {% endif %}
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold small">USB Scanner / Paste QR Payload</label>
+        <div class="input-group">
+          <span class="input-group-text bg-white"><i class="bi bi-qr-code-scan text-mf"></i></span>
+          <input type="text" id="afcUsbQrInput" class="form-control" placeholder="Focus here for USB QR scanner or paste token URL..." autofocus>
+          <button type="button" id="afcUsbSubmitBtn" class="btn btn-mf">Validate Exit</button>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold small">Manual Ticket ID Lookup (Demo)</label>
+          <div class="input-group input-group-sm">
+            <input type="text" id="afcManualTicketInput" class="form-control text-uppercase" placeholder="e.g. MF-20261206-...">
+            <button type="button" id="afcManualSubmitBtn" class="btn btn-mf-outline">Lookup</button>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold small">Scan Downloaded QR Image PNG</label>
+          <input type="file" id="afcQrFileInput" accept="image/*" class="form-control form-control-sm">
+        </div>
+      </div>
+
+      <div class="border rounded-4 p-3 bg-light">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-semibold small"><i class="bi bi-camera-video me-1 text-mf"></i>Browser Webcam QR Scanner</span>
+          <div class="d-flex gap-2">
+            <button type="button" id="afcStartCamBtn" class="btn btn-sm btn-mf">Start Camera</button>
+            <button type="button" id="afcStopCamBtn" class="btn btn-sm btn-outline-danger d-none">Stop Camera</button>
+          </div>
+        </div>
+        <div id="afcQrReader" class="rounded-3 overflow-hidden" style="min-height: 40px;"></div>
+      </div>
+
+      <div id="afcResultPanel" class="mt-4"></div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    {% with first_gate=gates.first %}
+    <div id="afcGateHousing" class="afc-gate-housing state-{{ first_gate.status|default:'CLOSED' }} mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <div class="small text-secondary text-uppercase">Simulated AFC Exit Lane</div>
+          <h5 class="fw-bold mb-0">{{ first_gate.gate_code|default:"NO GATE" }}</h5>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="afc-led"></span>
+          <span id="afcGateStatusLabel" class="fw-bold small">{{ first_gate.status|default:"CLOSED" }}</span>
+        </div>
+      </div>
+
+      <div class="afc-flap-lane my-3">
+        <div class="afc-flap afc-flap-left">EXIT</div>
+        <div class="afc-flap afc-flap-right">LANE</div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center small text-secondary mb-3">
+        <span>Exit Counter: <strong id="afcGateCounterLabel" class="text-white tabular-nums">{{ first_gate.exit_counter|default:0 }}</strong></span>
+        <span>Hardware: <strong class="text-mf">SOFTWARE SIM</strong></span>
+      </div>
+
+      <button type="button" id="afcTriggerPassageBtn" class="btn btn-outline-light btn-sm w-100" {% if first_gate.status != 'OPEN' %}disabled{% endif %}>
+        <i class="bi bi-person-walking me-1"></i>Simulate Passenger Passage Sensor (Auto-Close)
+      </button>
+    </div>
+    {% endwith %}
+
+    <!-- Operator Exception Resolution Queue -->
+    <div class="mf-card p-4 mb-4">
+      <h6 class="fw-bold mb-2"><i class="bi bi-exclamation-diamond text-warning me-1"></i>Unresolved / In-Progress Journeys</h6>
+      <p class="text-muted small mb-2">Operators can safely resolve abandoned or mismatch journeys here.</p>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Ticket</th>
+              <th>Booked</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for j in unresolved_journeys %}
+            <tr>
+              <td class="fw-semibold tabular-nums">{{ j.ticket.ticket_reference }}</td>
+              <td>{{ j.booked_source.station_code }} &rarr; {{ j.booked_destination.station_code }}</td>
+              <td><span class="badge-status status-{{ j.status }}">{{ j.get_status_display }}</span></td>
+              <td class="text-end">
+                <button type="button" class="btn btn-xs btn-mf-outline py-0 px-2 resolve-queue-btn" data-ref="{{ j.ticket.ticket_reference }}">
+                  Resolve
+                </button>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-2">No unresolved journeys.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="mf-card p-4">
+      <h6 class="fw-bold mb-3">Recent Exit Scans ({{ station.station_code }})</h6>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Ref</th>
+              <th>Gate</th>
+              <th>Ticket</th>
+              <th>Result</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="afcRecentTxBody">
+            {% for tx in recent_txns %}
+            <tr>
+              <td class="fw-semibold tabular-nums">{{ tx.transaction_ref }}</td>
+              <td>{{ tx.gate.gate_code }}</td>
+              <td class="tabular-nums">{{ tx.ticket.ticket_reference|default:"—" }}</td>
+              <td><span class="badge-status status-{{ tx.result }}">{{ tx.result }}</span></td>
+              <td class="text-muted">{{ tx.failure_reason|default:"Verified" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No exit scans yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'vendor/html5-qrcode/html5-qrcode.min.js' %}"></script>
+<script src="{% static 'js/afc_scanner.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  AFCGateController.init({
+    mode: 'EXIT',
+    validateUrl: '/api/afc/exit/validate/',
+    resolveUrl: '/api/afc/exit/resolve/',
+    stationId: {{ station.station_id }}
+  });
+
+  document.querySelectorAll('.resolve-queue-btn').forEach(btn => {
+    btn.addEventListener('click', async function () {
+      const ref = btn.dataset.ref;
+      const gateId = document.getElementById('afcGateSelect').value;
+      btn.disabled = true;
+      const res = await MetroFlow.apiFetch('/api/afc/exit/resolve/', {
+        method: 'POST',
+        body: JSON.stringify({
+          gate_id: gateId ? parseInt(gateId, 10) : null,
+          station_id: {{ station.station_id }},
+          ticket_reference: ref,
+          collect_excess_fare: true,
+          notes: 'Resolved from Unresolved Journeys queue'
+        })
+      });
+      if (res.ok) {
+        MetroFlow.showToast(res.data.message, 'success');
+        setTimeout(() => window.location.reload(), 900);
+      } else {
+        MetroFlow.showToast(res.data.error || 'Could not resolve journey.', 'danger');
+        btn.disabled = false;
+      }
+    });
+  });
+});
+</script>
+{% endblock %}

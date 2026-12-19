@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}Find My QR Ticket{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-8 mf-animate-in">
+      <div class="mf-card p-4 mb-4">
+        <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+          <span class="mf-brand-mark"><i class="bi bi-qr-code-scan"></i></span>
+          <div>
+            <h4 class="fw-bold mb-0">Find Your QR Ticket &amp; Live Train Screen</h4>
+            <p class="text-muted small mb-0">Booked without logging in or at a Nagpur Metro counter? Enter your Ticket ID or Mobile Number.</p>
+          </div>
+        </div>
+
+        <form method="post" class="row g-2 align-items-end">
+          {% csrf_token %}
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold mb-1">Ticket Reference ID</label>
+            <input type="text" name="ticket_reference" value="{{ ref_query }}" class="form-control form-control-sm text-uppercase op-mono" placeholder="e.g. MF-20261216-ABC123">
+          </div>
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold mb-1">Mobile Number (if provided)</label>
+            <input type="text" name="guest_phone" value="{{ phone_query }}" class="form-control form-control-sm" placeholder="e.g. 9823011223">
+          </div>
+          <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-mf btn-sm">Find Ticket</button>
+          </div>
+        </form>
+      </div>
+
+      {% if found_tickets %}
+      <div class="mf-card p-3 p-md-4 mb-4">
+        <h6 class="fw-bold mb-3">Matching Tickets</h6>
+        <div class="list-group list-group-flush small">
+          {% for t in found_tickets %}
+          <a href="{% url 'tickets:detail' t.ticket_reference %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+            <div>
+              <span class="fw-bold op-mono text-dark">{{ t.ticket_reference }}</span>
+              <span class="ms-2">{{ t.source_station.station_code }} &rarr; {{ t.destination_station.station_code }}</span>
+              <div class="text-muted" style="font-size:0.74rem;">{{ t.passenger_display_name }} &bull; {{ t.journey_date|date:"d M Y" }}</div>
+            </div>
+            <span class="badge-status status-{{ t.status }}">{{ t.get_status_display }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if session_tickets %}
+      <div class="mf-card p-3 p-md-4">
+        <h6 class="fw-bold mb-3"><i class="bi bi-clock-history text-mf me-1"></i>Recent Guest Tickets in This Browser</h6>
+        <div class="list-group list-group-flush small">
+          {% for t in session_tickets %}
+          <a href="{% url 'tickets:detail' t.ticket_reference %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+            <div>
+              <span class="fw-bold op-mono text-dark">{{ t.ticket_reference }}</span>
+              <span class="ms-2">{{ t.source_station.station_name }} &rarr; {{ t.destination_station.station_name }}</span>
+            </div>
+            <span class="badge-status status-{{ t.status }}">{{ t.get_status_display }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

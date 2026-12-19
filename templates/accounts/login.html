@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% block title %}Secure Sign In{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-9 col-xl-8 mf-animate-in">
+      <div class="mf-auth-shell row g-0">
+        <!-- Left Security Trust Panel -->
+        <div class="col-md-5 mf-auth-sidebar p-4 d-flex flex-column justify-content-between">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-3">
+              <span class="mf-brand-mark"><i class="bi bi-train-front-fill"></i></span>
+              <div>
+                <div class="fw-bold text-white">Orange<span class="text-mf">Pulse</span> AFC</div>
+                <div style="font-size:0.72rem;" class="text-aqua">NAGPUR SMART METRO PORTAL</div>
+              </div>
+            </div>
+            <h5 class="fw-bold text-white mb-2">Role-Verified Portal Access</h5>
+            <p class="text-secondary mb-3" style="font-size:0.78rem;">
+              Sign in securely to book Nagpur Metro QR tickets, operate station AFC gates, or monitor live network analytics.
+            </p>
+            <ul class="list-unstyled d-flex flex-column gap-2 mb-0" style="font-size:0.76rem;">
+              <li class="d-flex align-items-center gap-2">
+                <i class="bi bi-shield-check text-mf"></i>
+                <span>PBKDF2 SHA-256 Password Hashing</span>
+              </li>
+              <li class="d-flex align-items-center gap-2">
+                <i class="bi bi-lock-fill text-mf"></i>
+                <span>CSRF &amp; HttpOnly Session Cookies</span>
+              </li>
+              <li class="d-flex align-items-center gap-2">
+                <i class="bi bi-speedometer text-mf"></i>
+                <span>Login Brute-Force Rate Limiting</span>
+              </li>
+              <li class="d-flex align-items-center gap-2">
+                <i class="bi bi-person-badge text-mf"></i>
+                <span>Server-Enforced RBAC &amp; Station Lock</span>
+              </li>
+            </ul>
+          </div>
+          <div class="pt-3 mt-3 border-top border-secondary border-opacity-25 text-secondary" style="font-size:0.72rem;">
+            <i class="bi bi-journal-check text-mf me-1"></i>All sign-in events are logged to the system Audit Trail.
+          </div>
+        </div>
+
+        <!-- Right Login Form -->
+        <div class="col-md-7 p-4 p-md-5">
+          <div class="mb-3">
+            <span class="badge bg-mf-soft text-mf-dark mb-1">AUTHENTICATED SESSION</span>
+            <h4 class="fw-bold mb-0">Sign In to Your Account</h4>
+          </div>
+
+          <form method="post" id="loginForm" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger py-2 small">
+              {% for err in form.non_field_errors %}{{ err }}{% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold small" for="{{ form.username.id_for_label }}">Username or Email</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light"><i class="bi bi-person text-muted"></i></span>
+                {{ form.username }}
+              </div>
+              {% if form.username.errors %}<div class="text-danger small mt-1">{{ form.username.errors.0 }}</div>{% endif %}
+            </div>
+
+            <div class="mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label fw-semibold small mb-0" for="{{ form.password.id_for_label }}">Password</label>
+                <a href="{% url 'accounts:password_reset' %}" class="text-mf-dark text-decoration-none" style="font-size:0.76rem;">Forgot password?</a>
+              </div>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light"><i class="bi bi-key text-muted"></i></span>
+                {{ form.password }}
+                <button class="btn btn-light border toggle-pw-btn" type="button" data-target="{{ form.password.id_for_label }}" title="Show/Hide Password">
+                  <i class="bi bi-eye"></i>
+                </button>
+              </div>
+              {% if form.password.errors %}<div class="text-danger small mt-1">{{ form.password.errors.0 }}</div>{% endif %}
+            </div>
+
+            <button type="submit" class="btn btn-mf w-100 mt-2">
+              <i class="bi bi-box-arrow-in-right me-1"></i>Sign In Securely
+            </button>
+          </form>
+
+          {% if show_demo_shortcuts %}
+          <div class="mt-3 p-2 bg-light border rounded-3">
+            <div class="fw-bold text-uppercase text-muted mb-2" style="font-size:0.68rem;">
+              <i class="bi bi-lightning-charge-fill text-mf me-1"></i>1-Click Demo Role Sign-In (Dev Mode)
+            </div>
+            <div class="d-flex flex-wrap gap-1">
+              <button type="button" class="btn btn-xs btn-dark quick-login-btn" data-user="admin_demo" data-pass="MetroAdmin@2026">
+                <i class="bi bi-speedometer2 text-mf me-1"></i>Admin (admin_demo)
+              </button>
+              <button type="button" class="btn btn-xs btn-outline-primary quick-login-btn" data-user="operator_sit" data-pass="MetroOp@2026">
+                Sitabuldi Interchange
+              </button>
+              <button type="button" class="btn btn-xs btn-outline-secondary quick-login-btn" data-user="operator_sub" data-pass="MetroOp@2026">
+                Subhash Nagar Gate
+              </button>
+              <button type="button" class="btn btn-xs btn-outline-success quick-login-btn" data-user="passenger_demo" data-pass="MetroPass@2026">
+                Passenger
+              </button>
+            </div>
+          </div>
+          {% endif %}
+
+          <hr class="my-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2" style="font-size:0.78rem;">
+            <a href="{% url 'tickets:book' %}" class="fw-semibold text-aqua-dark text-decoration-none">
+              <i class="bi bi-ticket-perforated me-1"></i>Book Ticket Without Login &rarr;
+            </a>
+            <a href="{% url 'accounts:register' %}" class="fw-semibold text-mf-dark text-decoration-none">Create Account</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.toggle-pw-btn').forEach(btn => {
+  btn.addEventListener('click', function () {
+    const inp = document.getElementById(btn.dataset.target);
+    if (!inp) return;
+    const isPw = inp.type === 'password';
+    inp.type = isPw ? 'text' : 'password';
+    btn.innerHTML = isPw ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+  });
+});
+
+document.querySelectorAll('.quick-login-btn').forEach(btn => {
+  btn.addEventListener('click', function () {
+    const form = document.getElementById('loginForm');
+    const u = document.getElementById('{{ form.username.id_for_label }}');
+    const p = document.getElementById('{{ form.password.id_for_label }}');
+    if (u && p && form) {
+      u.value = btn.dataset.user;
+      p.value = btn.dataset.pass;
+      form.submit();
+    }
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,317 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}OrangePulse AFC — Nagpur Smart Metro{% endblock %}
+
+{% block content %}
+<!-- Focused Nagpur Metro Trip Planner Hero (Zero Duplication) -->
+<section class="mf-hero py-4 py-lg-5">
+  <div class="mf-hero-grid"></div>
+  <div class="container py-lg-2 position-relative" style="z-index: 1;">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-7 mf-animate-in">
+        <div class="d-inline-flex align-items-center gap-2 px-2 py-1 mb-2 small fw-semibold rounded-2"
+             style="background: rgba(249,115,22,0.14); border: 1px solid rgba(249,115,22,0.42); color: #FDBA74; font-size: 0.74rem;">
+          <span class="mf-live-dot"></span>
+          <span>MAHA METRO NAGPUR &bull; NO ACCOUNT REQUIRED FOR QR TICKETS</span>
+        </div>
+
+        <h1 class="display-5 fw-bold lh-sm mb-2">
+          Book Nagpur Metro QR in <span class="mf-gradient-text">10 Seconds</span>
+        </h1>
+        <p class="lead text-light opacity-75 mb-3" style="max-width: 580px;">
+          Pick your Orange or Aqua Line stations, check live train arrival times at your boarding platform, and get an instant QR pass without registering.
+        </p>
+
+        <!-- Instant Trip & Next-Train Calculator -->
+        <div class="bg-white text-dark p-3 p-md-4 shadow-lg mf-card mf-animate-in mf-delay-1" style="border-top: 3px solid var(--mf-orange);">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <span class="fw-bold text-uppercase text-muted" style="font-size:0.72rem;">
+              <i class="bi bi-compass-fill text-mf me-1"></i>Instant Fare &amp; Next-Train Finder
+            </span>
+            <div class="d-flex align-items-center gap-1" id="homePaxPills">
+              <span class="text-muted me-1" style="font-size:0.74rem;">Pax:</span>
+              <button type="button" class="mf-pax-pill active" data-pax="1">1</button>
+              <button type="button" class="mf-pax-pill" data-pax="2">2</button>
+              <button type="button" class="mf-pax-pill" data-pax="3">3</button>
+              <button type="button" class="mf-pax-pill" data-pax="4">4</button>
+            </div>
+          </div>
+
+          <form action="{% url 'tickets:book' %}" method="get" id="homeQuickBookForm">
+            <div class="row g-2 align-items-end">
+              <div class="col-md-5">
+                <label class="form-label fw-bold text-muted mb-1" style="font-size:0.74rem;">Origin Station</label>
+                <select name="source" id="homeSource" class="form-select form-select-sm" required>
+                  <option value="">Select Origin...</option>
+                  {% for st in active_stations %}
+                  <option value="{{ st.station_id }}" data-code="{{ st.station_code }}">{{ st.station_name }} ({{ st.station_code }})</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="col-md-5">
+                <label class="form-label fw-bold text-muted mb-1" style="font-size:0.74rem;">Destination Station</label>
+                <select name="destination" id="homeDest" class="form-select form-select-sm" required>
+                  <option value="">Select Destination...</option>
+                  {% for st in active_stations %}
+                  <option value="{{ st.station_id }}" data-code="{{ st.station_code }}">{{ st.station_name }} ({{ st.station_code }})</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="col-md-2 d-flex gap-1">
+                <button type="button" id="homeSwapBtn" class="btn btn-sm btn-light border mf-swap-btn" title="Swap Stations">
+                  <i class="bi bi-arrow-left-right"></i>
+                </button>
+                <button type="submit" class="btn btn-sm btn-mf flex-grow-1">Book</button>
+              </div>
+            </div>
+
+            <div id="homeFarePreview" class="mt-2 p-2 px-3 bg-light border rounded-3 d-none">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                  <div class="fw-bold text-dark" style="font-size:0.8rem;"><i class="bi bi-diagram-3 text-mf me-1"></i><span id="homeRouteSummary"></span></div>
+                  <div class="text-muted" style="font-size:0.74rem;">
+                    <span id="homeHops"></span> stops &bull; <span id="homeDist"></span> km
+                    <span id="homeNextTrainPill" class="badge bg-success-subtle text-success ms-1 d-none"></span>
+                  </div>
+                </div>
+                <div class="text-end">
+                  <div class="text-muted" style="font-size:0.68rem;">Total Fare</div>
+                  <div class="fw-bold fs-6 text-mf-dark op-mono">₹<span id="homeTotalFare"></span></div>
+                </div>
+              </div>
+            </div>
+            <div id="homeFareError" class="mt-2 text-danger d-none" style="font-size:0.78rem;"></div>
+          </form>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <a href="{% url 'tickets:book' %}" class="btn btn-mf px-3">
+            <i class="bi bi-ticket-perforated-fill me-1"></i>Book Ticket (No Login)
+          </a>
+          <a href="{% url 'live_screen' %}" class="btn btn-aqua px-3">
+            <i class="bi bi-broadcast me-1"></i>Live Metro Screen
+          </a>
+          <a href="{% url 'tickets:find' %}" class="btn btn-outline-light px-3">
+            <i class="bi bi-search me-1"></i>Find My QR
+          </a>
+        </div>
+      </div>
+
+      <!-- Sitabuldi 4-Platform Interchange Snapshot (Unique to Home!) -->
+      <div class="col-lg-5 mf-animate-in mf-delay-2">
+        <div class="op-pis-screen p-3 p-md-4">
+          <div class="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom border-secondary border-opacity-25">
+            <div>
+              <span class="badge bg-warning text-dark op-mono mb-1" style="font-size:0.66rem;">CENTRAL INTERCHANGE</span>
+              <h5 class="fw-bold text-white mb-0">Sitabuldi (SIT) 4-Platform Guide</h5>
+            </div>
+            <span class="op-mono small text-aqua">{{ live_snapshot.server_time_display }}</span>
+          </div>
+
+          <div class="row g-2 small mb-3">
+            <div class="col-6">
+              <div class="p-2 rounded-3 border border-warning border-opacity-25" style="background:rgba(249,115,22,0.10);">
+                <div class="fw-bold text-mf op-mono">PLATFORM 1 &bull; ORANGE</div>
+                <div class="text-light opacity-75">Towards Automotive Sq</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-2 rounded-3 border border-warning border-opacity-25" style="background:rgba(249,115,22,0.10);">
+                <div class="fw-bold text-mf op-mono">PLATFORM 2 &bull; ORANGE</div>
+                <div class="text-light opacity-75">Towards Airport &amp; Khapri</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-2 rounded-3 border border-info border-opacity-25" style="background:rgba(6,182,212,0.10);">
+                <div class="fw-bold text-aqua op-mono">PLATFORM 3 &bull; AQUA</div>
+                <div class="text-light opacity-75">Towards Prajapati Nagar</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-2 rounded-3 border border-info border-opacity-25" style="background:rgba(6,182,212,0.10);">
+                <div class="fw-bold text-aqua op-mono">PLATFORM 4 &bull; AQUA</div>
+                <div class="text-light opacity-75">Towards Lokmanya Nagar</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-2 px-3 rounded-3 small d-flex align-items-center justify-content-between" style="background:rgba(255,255,255,0.05);">
+            <span class="text-light opacity-75"><i class="bi bi-arrow-left-right text-warning me-2"></i>Change lines inside paid area — no exit scan needed.</span>
+            <span class="badge bg-success ms-2 op-mono">{{ active_stations|length }} Stops</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Interactive Click-to-Book Nagpur Schematic -->
+<section class="py-4 bg-white border-bottom">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+      <div>
+        <span class="text-mf fw-bold text-uppercase" style="font-size:0.72rem;">Interactive Nagpur Network</span>
+        <h2 class="fw-bold mb-0">Click Any Two Stations to Calculate Fare &amp; Book</h2>
+      </div>
+      <div class="small text-muted" id="homeMapHint">
+        <span class="badge bg-mf-soft text-mf-dark">Tip:</span> Click 1st station for <strong>Origin</strong>, 2nd station for <strong>Destination</strong>.
+      </div>
+    </div>
+
+    <div class="op-svg-map-wrap p-2">
+      <svg id="homeMapSvg" viewBox="0 0 920 500" class="w-100" style="height:auto; max-height:430px;" aria-label="Interactive Nagpur Metro Map"></svg>
+    </div>
+  </div>
+</section>
+
+<!-- 3 Focused Portal Actions (No Clutter) -->
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="row g-3">
+      <div class="col-md-4">
+        <div class="mf-card mf-card-hover p-4 h-100 d-flex flex-column">
+          <span class="mf-brand-mark mb-3"><i class="bi bi-qr-code"></i></span>
+          <h5 class="fw-bold">Instant Online QR (No Login)</h5>
+          <p class="text-muted small flex-grow-1">Book directly as a commuter or get a walk-in QR ticket issued at any Nagpur Metro counter.</p>
+          <a href="{% url 'tickets:book' %}" class="btn btn-sm btn-mf align-self-start">Book Now &rarr;</a>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="mf-card mf-card-hover p-4 h-100 d-flex flex-column">
+          <span class="mf-brand-mark mb-3" style="background:linear-gradient(135deg,#06B6D4,#0284C7);"><i class="bi bi-broadcast"></i></span>
+          <h5 class="fw-bold">Live Train Radar &amp; Platform ETA</h5>
+          <p class="text-muted small flex-grow-1">Watch live animated 3-coach trains moving across Orange &amp; Aqua lines with platform arrival boards.</p>
+          <a href="{% url 'live_screen' %}" class="btn btn-sm btn-aqua align-self-start">Open Live Screen &rarr;</a>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="mf-card mf-card-hover p-4 h-100 d-flex flex-column">
+          <span class="mf-brand-mark mb-3" style="background:#0B1220;"><i class="bi bi-shield-lock-fill"></i></span>
+          <h5 class="fw-bold">Staff &amp; Wallet Portal</h5>
+          <p class="text-muted small flex-grow-1">Sign in for Smart Wallet (10% off), Sitabuldi Interchange Console, Counter Desk, or Admin Analytics.</p>
+          <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-mf-outline align-self-start">Portal Sign In &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{{ live_snapshot|json_script:"home-initial-data" }}
+{{ stations_line_data|json_script:"home-stations-lines" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/nagpur_live_screen.js' %}?v=3.0"></script>
+<script src="{% static 'js/station_picker.js' %}?v=3.0"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const srcEl = document.getElementById('homeSource');
+  const dstEl = document.getElementById('homeDest');
+  const stationsLineEl = document.getElementById('home-stations-lines');
+  if (stationsLineEl && window.OrangeStationPicker) {
+    const stationsData = JSON.parse(stationsLineEl.textContent);
+    OrangeStationPicker.attach(srcEl, stationsData, { placeholder: 'Search Origin (Aqua / Orange)...' });
+    OrangeStationPicker.attach(dstEl, stationsData, { pairedOriginSelect: srcEl, placeholder: 'Search Destination...' });
+  }
+  const swapBtn = document.getElementById('homeSwapBtn');
+  const previewEl = document.getElementById('homeFarePreview');
+  const errEl = document.getElementById('homeFareError');
+  const routeEl = document.getElementById('homeRouteSummary');
+  const hopsEl = document.getElementById('homeHops');
+  const distEl = document.getElementById('homeDist');
+  const totalEl = document.getElementById('homeTotalFare');
+  const nextTrainPill = document.getElementById('homeNextTrainPill');
+  const mapHint = document.getElementById('homeMapHint');
+  let paxCount = 1;
+  let mapClickStage = 0;
+
+  async function updatePreview() {
+    previewEl.classList.add('d-none');
+    errEl.classList.add('d-none');
+    if (nextTrainPill) nextTrainPill.classList.add('d-none');
+    if (!srcEl.value || !dstEl.value) return;
+    if (srcEl.value === dstEl.value) {
+      errEl.textContent = 'Origin and destination stations cannot be the same.';
+      errEl.classList.remove('d-none');
+      return;
+    }
+    const res = await MetroFlow.apiFetch('/api/fares/calculate/', {
+      method: 'POST',
+      body: JSON.stringify({
+        source_station_id: parseInt(srcEl.value, 10),
+        destination_station_id: parseInt(dstEl.value, 10),
+        passenger_count: paxCount
+      })
+    });
+    if (res.ok) {
+      routeEl.textContent = res.data.route_summary;
+      hopsEl.textContent = res.data.station_hops;
+      distEl.textContent = res.data.distance_km;
+      totalEl.textContent = res.data.total_fare;
+      previewEl.classList.remove('d-none');
+
+      const selOpt = srcEl.options[srcEl.selectedIndex];
+      const srcCode = selOpt ? selOpt.dataset.code : '';
+      if (srcCode && nextTrainPill) {
+        try {
+          const arrRes = await fetch(`/api/routes/station-arrivals/${encodeURIComponent(srcCode)}/`);
+          if (arrRes.ok) {
+            const arrData = await arrRes.json();
+            if (arrData.arrivals && arrData.arrivals.length) {
+              const first = arrData.arrivals[0];
+              nextTrainPill.textContent = `Next train: ${first.eta_display} (${first.direction_label})`;
+              nextTrainPill.classList.remove('d-none');
+            }
+          }
+        } catch (_) {}
+      }
+    } else {
+      errEl.textContent = res.data.error || res.data.non_field_errors?.[0] || 'Unable to calculate route fare.';
+      errEl.classList.remove('d-none');
+    }
+  }
+
+  const initEl = document.getElementById('home-initial-data');
+  const initialData = initEl ? JSON.parse(initEl.textContent) : null;
+  NagpurLiveScreen.mountDashboard({
+    initialData,
+    svgMap: document.getElementById('homeMapSvg'),
+    onStationSelect: function (st) {
+      if (mapClickStage % 2 === 0) {
+        srcEl.value = st.station_id;
+        if (mapHint) mapHint.innerHTML = `<span class="badge bg-mf text-white">Origin: ${MetroFlow.escapeHtml(st.station_code)}</span> Now click your <strong>Destination</strong> station!`;
+      } else {
+        dstEl.value = st.station_id;
+        if (mapHint) mapHint.innerHTML = `<span class="badge bg-success text-white">Route Selected</span> Check fare above &amp; Book!`;
+      }
+      mapClickStage += 1;
+      updatePreview();
+      MetroFlow.showToast(`Selected ${st.station_name} (${st.station_code})`, 'info');
+    }
+  });
+
+  document.querySelectorAll('#homePaxPills .mf-pax-pill').forEach(pill => {
+    pill.addEventListener('click', function () {
+      document.querySelectorAll('#homePaxPills .mf-pax-pill').forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      paxCount = parseInt(pill.dataset.pax, 10);
+      updatePreview();
+    });
+  });
+
+  if (swapBtn) {
+    swapBtn.addEventListener('click', function () {
+      swapBtn.classList.toggle('swapped');
+      const tmp = srcEl.value;
+      srcEl.value = dstEl.value;
+      dstEl.value = tmp;
+      updatePreview();
+    });
+  }
+
+  srcEl.addEventListener('change', updatePreview);
+  dstEl.addEventListener('change', updatePreview);
+});
+</script>
+{% endblock %}

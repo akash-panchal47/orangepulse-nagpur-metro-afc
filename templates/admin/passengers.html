@@ -1,0 +1,41 @@
+{% extends 'layouts/portal_base.html' %}
+{% block title %}Passengers{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h2 class="fw-bold mb-0">Registered Passengers</h2>
+    <p class="text-muted small mb-0">Search and review passenger accounts and ticket activity</p>
+  </div>
+  <form method="get" class="d-flex gap-2">
+    <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search name, email, phone...">
+    <button class="btn btn-sm btn-mf" type="submit">Search</button>
+  </form>
+</div>
+
+<div class="mf-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr><th>Username</th><th>Full Name</th><th>Email</th><th>Phone</th><th>Tickets</th><th>Joined</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for u in page_obj %}
+        <tr>
+          <td class="fw-bold">@{{ u.username }}</td>
+          <td>{{ u.passenger_profile.full_name|default:u.get_full_name }}</td>
+          <td>{{ u.email }}</td>
+          <td>{{ u.phone|default:"—" }}</td>
+          <td class="fw-semibold tabular-nums">{{ u.ticket_count }}</td>
+          <td>{{ u.date_joined|date:"d M Y" }}</td>
+          <td>{% if u.is_active %}<span class="badge bg-success-subtle text-success">Active</span>{% else %}<span class="badge bg-danger-subtle text-danger">Inactive</span>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-4 text-muted">No passengers found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include 'components/pagination.html' with page_obj=page_obj %}
+{% endblock %}

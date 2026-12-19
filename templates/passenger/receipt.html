@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block title %}Demo Receipt {{ payment.payment_reference }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-md-7">
+      <div class="mf-card p-4">
+        <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
+          <div>
+            <div class="fw-bold fs-5">Orange<span class="text-mf">Pulse</span> AFC</div>
+            <div class="text-muted small">SIMULATED DEMO PAYMENT RECEIPT (NO REAL MONEY)</div>
+          </div>
+          <span class="badge-status status-{{ payment.status }}">{{ payment.get_status_display }}</span>
+        </div>
+
+        <table class="table table-sm mb-3">
+          <tbody>
+            <tr><th class="text-muted">Payment Reference</th><td class="fw-bold tabular-nums">{{ payment.payment_reference }}</td></tr>
+            <tr><th class="text-muted">Ticket ID</th><td class="fw-bold tabular-nums">{{ payment.ticket.ticket_reference }}</td></tr>
+            <tr><th class="text-muted">Passenger</th><td>{{ payment.ticket.passenger_display_name }}</td></tr>
+            <tr><th class="text-muted">Route</th><td>{{ payment.ticket.source_station.station_name }} &rarr; {{ payment.ticket.destination_station.station_name }}</td></tr>
+            <tr><th class="text-muted">Trip Type</th><td>{{ payment.ticket.get_trip_type_display }} ({{ payment.ticket.passenger_count }} Pax)</td></tr>
+            <tr><th class="text-muted">Method</th><td>{{ payment.get_payment_method_display }}</td></tr>
+            <tr><th class="text-muted">Amount (DEMO)</th><td class="fw-bold fs-5 text-mf-dark tabular-nums">₹{{ payment.amount }}</td></tr>
+            <tr><th class="text-muted">Timestamp</th><td>{{ payment.confirmed_at|default:payment.created_at|date:"d M Y H:i:s" }}</td></tr>
+            <tr><th class="text-muted">Gateway Note</th><td>{{ payment.gateway_message }}</td></tr>
+          </tbody>
+        </table>
+
+        <div class="d-flex gap-2 no-print">
+          <button type="button" onclick="window.print()" class="btn btn-mf btn-sm"><i class="bi bi-printer me-1"></i>Print Receipt</button>
+          <a href="{% url 'tickets:detail' payment.ticket.ticket_reference %}" class="btn btn-mf-outline btn-sm">View QR Ticket</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

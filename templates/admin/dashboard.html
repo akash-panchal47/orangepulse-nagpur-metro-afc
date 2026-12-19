@@ -1,0 +1,440 @@
+{% extends 'layouts/portal_base.html' %}
+{% load static %}
+{% block title %}Admin Command Center{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3 border-bottom">
+  <div>
+    <span class="badge bg-navy text-aqua mb-1 op-mono">NAGPUR OPERATIONS COMMAND CENTER</span>
+    <h3 class="fw-bold mb-0">OrangePulse Analytics &amp; Live Grid</h3>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <div class="form-check form-switch mb-0 me-2 small">
+      <input class="form-check-input" type="checkbox" id="adminAutoRefreshSwitch" checked>
+      <label class="form-check-label fw-semibold" for="adminAutoRefreshSwitch">Live Sync</label>
+    </div>
+    <select id="chartDaysRange" class="form-select form-select-sm" style="width:auto;">
+      <option value="7" selected>Last 7 Days</option>
+      <option value="14">Last 14 Days</option>
+      <option value="30">Last 30 Days</option>
+    </select>
+    <a href="{% url 'dashboard:transactions' %}?export=csv" class="btn btn-sm btn-mf-outline">
+      <i class="bi bi-download me-1"></i>Export CSV
+    </a>
+    <a href="{% url 'afc:counter_ticket' %}" class="btn btn-sm btn-aqua">
+      <i class="bi bi-printer-fill me-1"></i>Counter QR
+    </a>
+    <a href="{% url 'afc:gate_monitor' %}" class="btn btn-sm btn-mf">
+      <i class="bi bi-cpu-fill me-1"></i>Gate Simulator
+    </a>
+  </div>
+</div>
+
+<!-- Live Nagpur Train Telemetry Strip (OLED PIS Mini-Bar) -->
+<div class="op-pis-screen mb-3">
+  <div class="op-pis-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2 small fw-bold">
+      <span class="mf-live-dot"></span>
+      <span>LIVE NAGPUR TRAINS &amp; PAID-AREA OCCUPANCY</span>
+      <span class="badge bg-dark border border-secondary text-mf op-mono">{{ metrics.cards.in_transit_passengers }} Rider(s) Inside Gates</span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="op-mono small text-aqua" id="adminLiveClock">{{ live_snapshot.server_time_display }}</span>
+      <a href="{% url 'live_screen' %}" class="btn btn-xs btn-outline-info">Open Full PIS Screen &rarr;</a>
+    </div>
+  </div>
+  <div class="p-3">
+    <div class="row g-2" id="adminLiveTrainsRow"></div>
+    {% if metrics.station_crowd %}
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top border-secondary border-opacity-25 small">
+      <span class="text-secondary fw-semibold">Station Crowd:</span>
+      {% for sc in metrics.station_crowd %}
+      <span class="badge bg-dark border border-secondary text-light op-mono">{{ sc.source_station__station_code }}: <strong class="text-mf">{{ sc.riders }}</strong></span>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- 8 Enterprise KPI Cards -->
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3">
+    <div class="mf-kpi-card">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted text-uppercase fw-semibold" style="font-size:0.68rem;">Total Passengers</div>
+          <div class="mf-kpi-value op-mono">{{ metrics.cards.total_passengers }}</div>
+        </div>
+        <span class="mf-brand-mark"><i class="bi bi-people-fill"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="mf-kpi-card kpi-navy">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted text-uppercase fw-semibold" style="font-size:0.68rem;">Total Tickets</div>
+          <div class="mf-kpi-value op-mono">{{ metrics.cards.total_tickets }}</div>
+        </div>
+        <span class="mf-brand-mark" style="background: var(--mf-navy); box-shadow:none;"><i class="bi bi-ticket-perforated-fill"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="mf-kpi-card kpi-info">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted text-uppercase fw-semibold" style="font-size:0.68rem;">Active Journeys</div>
+          <div class="mf-kpi-value op-mono text-aqua-dark">{{ metrics.cards.active_journeys }}</div>
+        </div>
+        <span class="mf-brand-mark" style="background: var(--mf-aqua-dark); box-shadow:none;"><i class="bi bi-train-front"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="mf-kpi-card kpi-success">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted text-uppercase fw-semibold" style="font-size:0.68rem;">Completed Journeys</div>
+          <div class="mf-kpi-value op-mono text-success">{{ metrics.cards.completed_journeys }}</div>
+        </div>
+        <span class="mf-brand-mark" style="background: var(--mf-success); box-shadow:none;"><i class="bi bi-check2-circle"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="mf-kpi-card">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted text-uppercase fw-semibold" style="font-size:0.68rem;">Today's Revenue (Demo)</div>
+          <div class="mf-kpi-value op-mono text-mf-dark">₹{{ metrics.cards.todays_revenue|floatformat:2 }}</div>
+          <div class="text-muted" style="font-size:0.68rem;">All-time: ₹{{ metrics.cards.total_revenue|floatformat:2 }}</div>
+        </div>
+        <i class="bi bi-currency-rupee fs-3 text-mf"></i>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="mf-kpi-card kpi-navy">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted text-uppercase fw-semibold" style="font-size:0.68rem;">Active Nagpur Stations</div>
+          <div class="mf-kpi-value op-mono">{{ metrics.cards.total_stations }}</div>
+        </div>
+        <i class="bi bi-geo-alt-fill fs-3 text-dark"></i>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="mf-kpi-card kpi-info">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted text-uppercase fw-semibold" style="font-size:0.68rem;">Active AFC Gates</div>
+          <div class="mf-kpi-value op-mono">{{ metrics.cards.active_gates }}</div>
+        </div>
+        <i class="bi bi-cpu-fill fs-3 text-aqua-dark"></i>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="mf-kpi-card kpi-danger">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted text-uppercase fw-semibold" style="font-size:0.68rem;">Failed QR Scans</div>
+          <div class="mf-kpi-value op-mono text-danger">{{ metrics.cards.failed_qr_scans }}</div>
+        </div>
+        <i class="bi bi-shield-exclamation fs-3 text-danger"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Chart.js Analytics Row -->
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="mf-card p-3 p-md-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-bar-chart-fill text-mf me-2"></i>Daily Bookings &amp; Revenue (Demo ₹)</h6>
+      <canvas id="bookingsRevenueChart" height="145"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="mf-card p-3 p-md-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-activity text-aqua-dark me-2"></i>Entry vs Exit Gate Scans</h6>
+      <canvas id="entryExitChart" height="145"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="mf-card p-3 p-md-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-pie-chart-fill text-mf me-2"></i>Ticket Status Distribution</h6>
+      <canvas id="ticketStatusChart" height="185"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="mf-card p-3 p-md-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-building text-dark me-2"></i>Top Nagpur Station Gate Traffic</h6>
+      <canvas id="stationTrafficChart" height="185"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Activity Tabs -->
+<div class="mf-card p-3 p-md-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <ul class="nav nav-pills small fw-semibold gap-1" role="tablist">
+      <li class="nav-item"><button class="nav-link active py-1 px-3" data-bs-toggle="tab" data-bs-target="#tabBookings">Bookings</button></li>
+      <li class="nav-item"><button class="nav-link py-1 px-3" data-bs-toggle="tab" data-bs-target="#tabEntries">Entry Scans</button></li>
+      <li class="nav-item"><button class="nav-link py-1 px-3" data-bs-toggle="tab" data-bs-target="#tabExits">Exit Scans</button></li>
+      <li class="nav-item"><button class="nav-link py-1 px-3" data-bs-toggle="tab" data-bs-target="#tabFailed">Failed Scans</button></li>
+      <li class="nav-item"><button class="nav-link py-1 px-3" data-bs-toggle="tab" data-bs-target="#tabGateLogs">Gate Commands</button></li>
+    </ul>
+    <input type="search" id="adminActivityFilter" class="form-control form-control-sm" style="width:220px;" placeholder="Filter activity rows...">
+  </div>
+
+  <div class="tab-content small">
+    <div class="tab-pane fade show active" id="tabBookings">
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 admin-filter-table">
+          <thead class="table-light"><tr><th>Ticket</th><th>Passenger</th><th>Corridor</th><th>Fare</th><th>Status</th><th>Booked</th></tr></thead>
+          <tbody>
+            {% for t in latest_bookings %}
+            <tr>
+              <td class="fw-bold op-mono">{{ t.ticket_reference }}</td>
+              <td>{{ t.passenger_display_name }}</td>
+              <td><span class="badge bg-light text-dark border op-mono">{{ t.source_station.station_code }}</span> &rarr; <span class="badge bg-light text-dark border op-mono">{{ t.destination_station.station_code }}</span></td>
+              <td class="op-mono fw-semibold">₹{{ t.total_fare }}</td>
+              <td><span class="badge-status status-{{ t.status }}">{{ t.get_status_display }}</span></td>
+              <td>{{ t.booked_at|date:"d M H:i"|default:t.created_at|date:"d M H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-3">No bookings yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="tabEntries">
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 admin-filter-table">
+          <thead class="table-light"><tr><th>Ref</th><th>Station</th><th>Gate</th><th>Ticket</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for tx in latest_entries %}
+            <tr>
+              <td class="fw-semibold op-mono">{{ tx.transaction_ref }}</td>
+              <td>{{ tx.station.station_name }}</td>
+              <td class="op-mono">{{ tx.gate.gate_code }}</td>
+              <td class="op-mono">{{ tx.ticket.ticket_reference|default:"—" }}</td>
+              <td>{{ tx.created_at|date:"d M H:i:s" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No entry scans yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="tabExits">
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 admin-filter-table">
+          <thead class="table-light"><tr><th>Ref</th><th>Station</th><th>Gate</th><th>Ticket</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for tx in latest_exits %}
+            <tr>
+              <td class="fw-semibold op-mono">{{ tx.transaction_ref }}</td>
+              <td>{{ tx.station.station_name }}</td>
+              <td class="op-mono">{{ tx.gate.gate_code }}</td>
+              <td class="op-mono">{{ tx.ticket.ticket_reference|default:"—" }}</td>
+              <td>{{ tx.created_at|date:"d M H:i:s" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No exit scans yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="tabFailed">
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 admin-filter-table">
+          <thead class="table-light"><tr><th>Ref</th><th>Station</th><th>Gate</th><th>Reason</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for tx in failed_scans %}
+            <tr>
+              <td class="fw-semibold text-danger op-mono">{{ tx.transaction_ref }}</td>
+              <td>{{ tx.station.station_name }}</td>
+              <td class="op-mono">{{ tx.gate.gate_code }}</td>
+              <td>{{ tx.failure_reason }}</td>
+              <td>{{ tx.created_at|date:"d M H:i:s" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No failed QR validations recorded.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="tabGateLogs">
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 admin-filter-table">
+          <thead class="table-light"><tr><th>Action</th><th>Gate</th><th>Actor</th><th>Details</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for log in gate_audit_logs %}
+            <tr>
+              <td class="fw-semibold">{{ log.action }}</td>
+              <td class="op-mono">{{ log.target_id }}</td>
+              <td>{{ log.actor.username|default:"System" }}</td>
+              <td>{{ log.details.new_status|default:"" }} {{ log.details.notes|default:"" }}</td>
+              <td>{{ log.created_at|date:"d M H:i:s" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No gate status changes logged.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{{ live_snapshot|json_script:"admin-initial-live" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/nagpur_live_screen.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  let charts = {};
+
+  function renderAdminTrains(data) {
+    const row = document.getElementById('adminLiveTrainsRow');
+    const clock = document.getElementById('adminLiveClock');
+    if (clock && data.server_time_display) clock.textContent = data.server_time_display;
+    if (!row || !data.trains) return;
+    const esc = MetroFlow.escapeHtml;
+    row.innerHTML = data.trains.map(t => `
+      <div class="col-md-6 col-xl-3">
+        <div class="op-train-card h-100">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="badge text-white op-mono" style="background:${esc(t.line_color)};">${esc(t.train_id)}</span>
+            <span class="op-mono text-aqua small fw-bold">${t.eta_next_station_sec}s</span>
+          </div>
+          <div class="small fw-bold text-white text-truncate">${esc(t.direction_label)}</div>
+          <div class="text-light opacity-75 text-truncate" style="font-size:0.72rem;">
+            ${esc(t.current_station.station_code)} &rarr; ${esc(t.next_station.station_code)} (${esc(t.status_label)})
+          </div>
+          <div class="op-track-rail my-1">
+            <div class="op-track-fill op-track-animated" style="width:${t.segment_progress_pct}%; background-color:${esc(t.line_color)};"></div>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  const initLiveEl = document.getElementById('admin-initial-live');
+  if (initLiveEl) {
+    renderAdminTrains(JSON.parse(initLiveEl.textContent));
+  }
+
+  function buildOrUpdateCharts(data) {
+    const c = data.charts;
+
+    if (charts.br) charts.br.destroy();
+    charts.br = new Chart(document.getElementById('bookingsRevenueChart'), {
+      type: 'bar',
+      data: {
+        labels: c.labels,
+        datasets: [
+          { label: 'Bookings', data: c.daily_bookings, backgroundColor: '#F97316', borderRadius: 6, yAxisID: 'y' },
+          { label: 'Revenue (₹)', data: c.daily_revenue, type: 'line', borderColor: '#06B6D4', backgroundColor: 'rgba(6,182,212,0.12)', tension: 0.35, fill: true, yAxisID: 'y1' }
+        ]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: { beginAtZero: true, position: 'left' },
+          y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false } }
+        }
+      }
+    });
+
+    if (charts.ee) charts.ee.destroy();
+    charts.ee = new Chart(document.getElementById('entryExitChart'), {
+      type: 'line',
+      data: {
+        labels: c.labels,
+        datasets: [
+          { label: 'Entry Scans', data: c.daily_entries, borderColor: '#10B981', backgroundColor: 'rgba(16,185,129,0.12)', fill: true, tension: 0.35 },
+          { label: 'Exit Scans', data: c.daily_exits, borderColor: '#F97316', backgroundColor: 'rgba(249,115,22,0.12)', fill: true, tension: 0.35 }
+        ]
+      },
+      options: { responsive: true, scales: { y: { beginAtZero: true } } }
+    });
+
+    if (charts.ts) charts.ts.destroy();
+    charts.ts = new Chart(document.getElementById('ticketStatusChart'), {
+      type: 'doughnut',
+      data: {
+        labels: c.ticket_status_labels,
+        datasets: [{
+          data: c.ticket_status_values,
+          backgroundColor: ['#F97316', '#06B6D4', '#10B981', '#F59E0B', '#EF4444', '#64748B'],
+          borderWidth: 0
+        }]
+      },
+      options: { responsive: true, cutout: '62%' }
+    });
+
+    if (charts.st) charts.st.destroy();
+    charts.st = new Chart(document.getElementById('stationTrafficChart'), {
+      type: 'bar',
+      data: {
+        labels: c.station_labels,
+        datasets: [{
+          label: 'Total Gate Traffic (Entries + Exits)',
+          data: c.station_traffic,
+          backgroundColor: '#0B1220',
+          borderRadius: 6
+        }]
+      },
+      options: { responsive: true, scales: { y: { beginAtZero: true } } }
+    });
+  }
+
+  async function loadDashboardData(days = 7) {
+    const res = await MetroFlow.apiFetch(`/api/reports/dashboard/?days=${days}`);
+    if (res.ok) buildOrUpdateCharts(res.data);
+  }
+
+  document.getElementById('chartDaysRange').addEventListener('change', function (e) {
+    loadDashboardData(e.target.value);
+  });
+
+  // Inline table filter
+  const actFilter = document.getElementById('adminActivityFilter');
+  if (actFilter) {
+    actFilter.addEventListener('input', function () {
+      const q = actFilter.value.trim().toLowerCase();
+      document.querySelectorAll('.admin-filter-table tbody tr').forEach(tr => {
+        if (tr.children.length <= 1) return;
+        tr.classList.toggle('d-none', q && !tr.textContent.toLowerCase().includes(q));
+      });
+    });
+  }
+
+  // Live auto-refresh loop for train telemetry + charts
+  const autoSwitch = document.getElementById('adminAutoRefreshSwitch');
+  setInterval(async function () {
+    if (autoSwitch && !autoSwitch.checked) return;
+    try {
+      const r = await fetch('/api/routes/live-trains/');
+      if (r.ok) renderAdminTrains(await r.json());
+    } catch (_) {}
+  }, 5000);
+
+  loadDashboardData(7);
+});
+</script>
+{% endblock %}

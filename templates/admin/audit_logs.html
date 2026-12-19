@@ -1,0 +1,41 @@
+{% extends 'layouts/portal_base.html' %}
+{% block title %}Audit Logs{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h2 class="fw-bold mb-0">System Audit Logs</h2>
+    <p class="text-muted small mb-0">Immutable trail of bookings, payments, gate commands, and exceptions</p>
+  </div>
+  <form method="get" class="d-flex gap-2">
+    <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Action, target ID, actor...">
+    <button class="btn btn-sm btn-mf" type="submit">Search</button>
+  </form>
+</div>
+
+<div class="mf-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Target</th><th>Station</th><th>IP</th><th>Details</th></tr>
+      </thead>
+      <tbody>
+        {% for log in page_obj %}
+        <tr>
+          <td>{{ log.created_at|date:"d M Y H:i:s" }}</td>
+          <td class="fw-semibold">{{ log.actor.username|default:"System" }}</td>
+          <td><span class="badge bg-light text-dark border">{{ log.action }}</span></td>
+          <td class="tabular-nums">{{ log.target_model }}:{{ log.target_id }}</td>
+          <td>{{ log.station.station_code|default:"—" }}</td>
+          <td class="text-muted">{{ log.ip_address|default:"—" }}</td>
+          <td class="text-muted small"><code>{{ log.details }}</code></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-4 text-muted">No audit logs found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include 'components/pagination.html' with page_obj=page_obj %}
+{% endblock %}

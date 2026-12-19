@@ -1,0 +1,117 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}{{ BRAND_NAME|default:"OrangePulse AFC" }}{% endblock %} | Nagpur Smart Metro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/metroflow.css' %}?v=3.0">
+  {% block extra_css %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  {% include 'components/navbar.html' %}
+
+  <div class="toast-container position-fixed top-0 end-0 p-3 no-print" id="mf-toast-container" style="z-index: 1090;"></div>
+
+  {% block app_layout %}
+  <main class="flex-grow-1 pb-5 pb-lg-0">
+    {% if messages %}
+    <div class="container py-2 no-print">
+      {% include 'components/messages.html' %}
+    </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  {% include 'components/footer.html' %}
+  {% endblock %}
+
+  {# Mobile Passenger Quick Dock #}
+  <nav class="op-mobile-dock d-lg-none no-print" aria-label="Quick mobile navigation">
+    <a href="{% url 'home' %}" class="op-dock-item {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
+      <i class="bi bi-house-door-fill"></i><span>Home</span>
+    </a>
+    <a href="{% url 'live_screen' %}" class="op-dock-item {% if request.resolver_match.url_name == 'live_screen' %}active{% endif %}">
+      <i class="bi bi-broadcast"></i><span>Live</span>
+    </a>
+    <a href="{% url 'tickets:book' %}" class="op-dock-item op-dock-primary {% if request.resolver_match.url_name == 'book' %}active{% endif %}">
+      <i class="bi bi-ticket-perforated-fill"></i><span>Book</span>
+    </a>
+    {% if user.is_authenticated %}
+    <a href="{% url 'tickets:my_tickets' %}" class="op-dock-item {% if request.resolver_match.url_name == 'my_tickets' %}active{% endif %}">
+      <i class="bi bi-qr-code"></i><span>QR</span>
+    </a>
+    <a href="{% url 'payments:wallet' %}" class="op-dock-item {% if request.resolver_match.url_name == 'wallet' %}active{% endif %}">
+      <i class="bi bi-wallet2"></i><span>Wallet</span>
+    </a>
+    {% else %}
+    <a href="{% url 'accounts:login' %}" class="op-dock-item {% if request.resolver_match.url_name == 'login' %}active{% endif %}">
+      <i class="bi bi-person-circle"></i><span>Sign In</span>
+    </a>
+    {% endif %}
+  </nav>
+
+  {# Quick Command Palette Modal (Ctrl+K) #}
+  {% if user.is_authenticated and user.is_admin_role or user.is_authenticated and user.is_afc_operator %}
+  <div class="modal fade no-print" id="opCommandModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content op-cmd-modal">
+        <div class="modal-body p-3">
+          <div class="d-flex align-items-center gap-2 pb-2 mb-2 border-bottom">
+            <i class="bi bi-search text-mf"></i>
+            <input type="text" id="opCommandInput" class="form-control form-control-sm border-0 shadow-none" placeholder="Jump to Dashboard, Stations, Live Screen, Gates, Tickets...">
+            <kbd class="op-kbd">ESC</kbd>
+          </div>
+          <div id="opCommandList" class="list-group list-group-flush small">
+            <a href="{% url 'live_screen' %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" data-cmd="live metro screen train pis map">
+              <span><i class="bi bi-broadcast text-mf me-2"></i>Live Metro PIS Screen &amp; Map</span><span class="badge bg-light text-dark">Live</span>
+            </a>
+            {% if user.is_admin_role %}
+            <a href="{% url 'dashboard:admin_home' %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" data-cmd="admin dashboard analytics kpi">
+              <span><i class="bi bi-speedometer2 text-mf me-2"></i>Admin Command Center</span><span class="badge bg-light text-dark">Admin</span>
+            </a>
+            <a href="{% url 'dashboard:stations' %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" data-cmd="stations nagpur orange aqua manage">
+              <span><i class="bi bi-geo-alt-fill text-mf me-2"></i>Manage Nagpur Stations</span><span class="badge bg-light text-dark">Admin</span>
+            </a>
+            <a href="{% url 'dashboard:routes' %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" data-cmd="routes lines topology orange aqua">
+              <span><i class="bi bi-diagram-3-fill text-mf me-2"></i>Metro Routes &amp; Lines</span><span class="badge bg-light text-dark">Admin</span>
+            </a>
+            <a href="{% url 'dashboard:fares' %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" data-cmd="fares promo codes pricing">
+              <span><i class="bi bi-cash-coin text-mf me-2"></i>Fare Rules &amp; Promo Codes</span><span class="badge bg-light text-dark">Admin</span>
+            </a>
+            <a href="{% url 'dashboard:tickets' %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" data-cmd="tickets bookings qr list">
+              <span><i class="bi bi-ticket-detailed-fill text-mf me-2"></i>All Tickets &amp; Bookings</span><span class="badge bg-light text-dark">Admin</span>
+            </a>
+            {% endif %}
+            <a href="{% url 'afc:operator_console' %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" data-cmd="operator console station afc sitabuldi">
+              <span><i class="bi bi-display text-aqua me-2"></i>AFC Station &amp; Sitabuldi Console</span><span class="badge bg-light text-dark">AFC</span>
+            </a>
+            <a href="{% url 'afc:counter_ticket' %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" data-cmd="counter ticket walkin issue qr cash">
+              <span><i class="bi bi-printer-fill text-mf me-2"></i>Station Counter Ticket Desk</span><span class="badge bg-light text-dark">AFC</span>
+            </a>
+            <a href="{% url 'afc:gate_monitor' %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" data-cmd="gate simulator controller monitor">
+              <span><i class="bi bi-cpu-fill text-aqua me-2"></i>AFC Gate Simulator</span><span class="badge bg-light text-dark">AFC</span>
+            </a>
+            <a href="{% url 'afc:entry_gate' %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" data-cmd="entry gate scanner qr">
+              <span><i class="bi bi-box-arrow-in-right text-success me-2"></i>Entry Gate Scanner</span><span class="badge bg-light text-dark">AFC</span>
+            </a>
+            <a href="{% url 'afc:exit_gate' %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" data-cmd="exit gate scanner qr">
+              <span><i class="bi bi-box-arrow-right text-warning me-2"></i>Exit Gate Scanner</span><span class="badge bg-light text-dark">AFC</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <script src="{% static 'vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
+  <script src="{% static 'js/metroflow.js' %}?v=3.0"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

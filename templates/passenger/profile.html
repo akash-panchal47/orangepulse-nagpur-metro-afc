@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block title %}My Profile{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+  <div class="row g-4">
+    <div class="col-lg-4">
+      <div class="mf-card p-4 text-center">
+        <div class="mf-brand-mark mx-auto mb-3" style="width:68px;height:68px;font-size:2rem;">
+          <i class="bi bi-person-fill"></i>
+        </div>
+        <h5 class="fw-bold mb-1">{{ profile.full_name|default:user.username }}</h5>
+        <p class="text-muted small mb-2">@{{ user.username }}</p>
+        <span class="badge bg-mf text-white rounded-pill px-3 py-1 mb-3">{{ user.get_role_display }}</span>
+        <hr>
+        <div class="text-start small">
+          <div class="d-flex justify-content-between py-1">
+            <span class="text-muted">Email</span>
+            <span class="fw-semibold">{{ user.email }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-1">
+            <span class="text-muted">Member Since</span>
+            <span class="fw-semibold">{{ user.date_joined|date:"d M Y" }}</span>
+          </div>
+          {% if user.assigned_station %}
+          <div class="d-flex justify-content-between py-1">
+            <span class="text-muted">Assigned Station</span>
+            <span class="fw-semibold">{{ user.assigned_station.station_name }}</span>
+          </div>
+          {% endif %}
+        </div>
+        <a href="{% url 'accounts:password_change' %}" class="btn btn-mf-outline w-100 mt-3 btn-sm">
+          <i class="bi bi-key me-1"></i>Change Password
+        </a>
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+      <div class="mf-card p-4 p-md-5">
+        <h4 class="fw-bold mb-4">Update Personal Details</h4>
+        <form method="post">
+          {% csrf_token %}
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">Full Name</label>
+              {{ form.full_name }}
+              {% if form.full_name.errors %}<div class="text-danger small mt-1">{{ form.full_name.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">Email</label>
+              {{ form.email }}
+              {% if form.email.errors %}<div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">Phone</label>
+              {{ form.phone }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">Date of Birth</label>
+              {{ form.date_of_birth }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">Emergency Contact</label>
+              {{ form.emergency_contact }}
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold small">Address</label>
+              {{ form.address }}
+            </div>
+          </div>
+          <button type="submit" class="btn btn-mf mt-4">
+            <i class="bi bi-check2-circle me-1"></i>Save Changes
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

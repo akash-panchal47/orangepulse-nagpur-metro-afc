@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% block title %}My Tickets{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h2 class="fw-bold mb-0">My Metro Tickets</h2>
+      <p class="text-muted small mb-0">Manage your upcoming, active, completed, expired, and cancelled QR passes</p>
+    </div>
+    <a href="{% url 'tickets:book' %}" class="btn btn-mf">
+      <i class="bi bi-plus-circle me-1"></i>Book New Ticket
+    </a>
+  </div>
+
+  <!-- Filter Tabs & Search -->
+  <div class="mf-card p-3 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <ul class="nav nav-pills gap-1 small">
+        <li class="nav-item"><a class="nav-link {% if tab == 'all' %}active bg-mf{% endif %}" href="?tab=all">All ({{ counts.all }})</a></li>
+        <li class="nav-item"><a class="nav-link {% if tab == 'upcoming' %}active bg-mf{% endif %}" href="?tab=upcoming">Upcoming ({{ counts.upcoming }})</a></li>
+        <li class="nav-item"><a class="nav-link {% if tab == 'active' %}active bg-mf{% endif %}" href="?tab=active">Active ({{ counts.active }})</a></li>
+        <li class="nav-item"><a class="nav-link {% if tab == 'completed' %}active bg-mf{% endif %}" href="?tab=completed">Completed ({{ counts.completed }})</a></li>
+        <li class="nav-item"><a class="nav-link {% if tab == 'expired' %}active bg-mf{% endif %}" href="?tab=expired">Expired ({{ counts.expired }})</a></li>
+        <li class="nav-item"><a class="nav-link {% if tab == 'cancelled' %}active bg-mf{% endif %}" href="?tab=cancelled">Cancelled ({{ counts.cancelled }})</a></li>
+        <li class="nav-item"><a class="nav-link {% if tab == 'pending' %}active bg-mf{% endif %}" href="?tab=pending">Pending ({{ counts.pending }})</a></li>
+      </ul>
+      <form method="get" class="d-flex gap-2">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search ticket ID or station...">
+        <button class="btn btn-sm btn-mf-outline" type="submit"><i class="bi bi-search"></i></button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tickets Grid -->
+  <div class="row g-3">
+    {% for ticket in page_obj %}
+    <div class="col-md-6">
+      <div class="mf-card mf-card-hover p-4 h-100 d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            <span class="small text-muted">Ticket ID</span>
+            <h6 class="fw-bold mb-0 tabular-nums">{{ ticket.ticket_reference }}</h6>
+          </div>
+          <span class="badge-status status-{{ ticket.status }}">{{ ticket.get_status_display }}</span>
+        </div>
+
+        <div class="my-2 py-2 border-top border-bottom d-flex justify-content-between align-items-center">
+          <div>
+            <div class="fw-bold">{{ ticket.source_station.station_name }}</div>
+            <div class="small text-muted">{{ ticket.source_station.station_code }}</div>
+          </div>
+          <i class="bi bi-arrow-right text-mf fs-5"></i>
+          <div class="text-end">
+            <div class="fw-bold">{{ ticket.destination_station.station_name }}</div>
+            <div class="small text-muted">{{ ticket.destination_station.station_code }}</div>
+          </div>
+        </div>
+
+        <div class="row g-2 small text-muted mb-3">
+          <div class="col-6">Date: <strong class="text-dark">{{ ticket.journey_date|date:"d M Y" }}</strong></div>
+          <div class="col-6 text-end">Fare: <strong class="text-mf-dark">₹{{ ticket.total_fare }}</strong> ({{ ticket.passenger_count }} Pax)</div>
+        </div>
+
+        <div class="mt-auto d-flex gap-2">
+          <a href="{% url 'tickets:detail' ticket.ticket_reference %}" class="btn btn-sm btn-mf flex-grow-1">
+            <i class="bi bi-qr-code me-1"></i>View Ticket
+          </a>
+          {% if ticket.status == 'PENDING_PAYMENT' %}
+          <a href="{% url 'payments:checkout' ticket.ticket_reference %}" class="btn btn-sm btn-success">Pay Now</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+      <div class="mf-card p-5 text-center text-muted">
+        <i class="bi bi-ticket-perforated display-4 d-block mb-2 opacity-50"></i>
+        <h5>No tickets found</h5>
+        <p class="small mb-3">You don't have any tickets matching this filter yet.</p>
+        <a href="{% url 'tickets:book' %}" class="btn btn-mf btn-sm">Book Your First Ticket</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% include 'components/pagination.html' with page_obj=page_obj %}
+</div>
+{% endblock %}

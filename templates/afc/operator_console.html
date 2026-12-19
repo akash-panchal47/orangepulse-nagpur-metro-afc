@@ -1,0 +1,191 @@
+{% extends 'layouts/portal_base.html' %}
+{% block title %}AFC Station Console{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+  <div>
+    <span class="badge bg-navy text-aqua mb-1 op-mono">NAGPUR AFC STATION WORKSPACE</span>
+    <h2 class="fw-bold mb-0">{{ station.station_name }} <span class="badge bg-mf text-white op-mono fs-6 align-middle">{{ station.station_code }}</span></h2>
+    <p class="text-muted small mb-0">{{ station.location }}</p>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <a href="{% url 'afc:counter_ticket' %}?station_id={{ station.station_id }}" class="btn btn-sm btn-mf">
+      <i class="bi bi-printer-fill me-1"></i>Issue Counter QR
+    </a>
+    {% if stations|length > 1 %}
+    <form method="get" class="d-flex align-items-center gap-2">
+      <label class="small fw-semibold">Switch Station:</label>
+      <select name="station_id" class="form-select form-select-sm" onchange="this.form.submit()">
+        {% for st in stations %}
+        <option value="{{ st.station_id }}" {% if st.station_id == station.station_id %}selected{% endif %}>{{ st.station_name }} ({{ st.station_code }})</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if sitabuldi_status %}
+<!-- Authentic Sitabuldi 4-Platform Interchange Hub -->
+<div class="op-pis-screen mb-4">
+  <div class="op-pis-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2 small fw-bold">
+      <span class="mf-live-dot"></span>
+      <span>SITABULDI INTERCHANGE HUB &mdash; 4-PLATFORM LIVE CONTROL</span>
+      <span class="badge bg-warning text-dark op-mono">{{ sitabuldi_status.transfer_count }} Transfer Rider(s) Inside Paid Zone</span>
+    </div>
+    <span class="op-mono small text-aqua" id="sitInterchangeClock">{{ sitabuldi_status.server_time_display }}</span>
+  </div>
+  <div class="p-3">
+    <div class="row g-2 mb-3" id="sitPlatformsGrid">
+      {% for p in sitabuldi_status.platforms %}
+      <div class="col-md-6 col-xl-3">
+        <div class="op-train-card h-100" style="border-top: 3px solid {{ p.color }};">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="badge text-white op-mono" style="background:{{ p.color }};">{{ p.platform }}</span>
+            <span class="small text-secondary">{{ p.line }}</span>
+          </div>
+          <div class="fw-bold text-white small mb-2">Towards {{ p.towards }}</div>
+          {% for tr in p.trains %}
+          <div class="d-flex justify-content-between align-items-center small py-1 border-top border-secondary border-opacity-25">
+            <span class="op-mono text-light">{{ tr.train_id }}</span>
+            <span class="badge bg-dark border border-secondary text-aqua op-mono">{{ tr.eta_display }}</span>
+          </div>
+          {% empty %}
+          <div class="text-secondary small">Awaiting next dispatch</div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if sitabuldi_status.transfer_riders %}
+    <div class="p-2 px-3 rounded-3" style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08);">
+      <div class="small fw-bold text-warning mb-1"><i class="bi bi-arrow-left-right me-1"></i>Active Aqua &harr; Orange Interchange Passengers (No Gate Exit Required)</div>
+      <div class="d-flex flex-wrap gap-2 small">
+        {% for tr in sitabuldi_status.transfer_riders %}
+        <span class="badge bg-dark border border-secondary text-light op-mono">{{ tr.ticket_reference }} ({{ tr.from_code }} &rarr; {{ tr.to_code }} &bull; {{ tr.pax }} pax)</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% else %}
+<!-- Station Next Train Arrivals Strip -->
+<div class="op-pis-screen mb-4">
+  <div class="op-pis-header d-flex justify-content-between align-items-center">
+    <span class="small fw-bold"><span class="mf-live-dot me-2"></span>NEXT TRAINS AT {{ station.station_name|upper }}</span>
+    <a href="{% url 'live_screen' %}" class="btn btn-xs btn-outline-info">Full Radar &rarr;</a>
+  </div>
+  <div class="p-3">
+    <div class="row g-2">
+      {% for arr in station_arrivals %}
+      <div class="col-md-6 col-xl-3">
+        <div class="op-train-card">
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="badge text-white op-mono" style="background:{{ arr.line_color }};">{{ arr.train_id }}</span>
+            <span class="op-mono text-aqua fw-bold small">{{ arr.eta_display }}</span>
+          </div>
+          <div class="small text-white fw-semibold mt-1">{{ arr.direction_label }}</div>
+          <div class="text-secondary" style="font-size:0.72rem;">{{ arr.platform }} &bull; Currently at {{ arr.current_station_name }}</div>
+        </div>
+      </div>
+      {% empty %}
+      <div class="col-12 text-secondary small">No scheduled arrivals currently active.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <a href="{% url 'afc:entry_gate' %}?station_id={{ station.station_id }}" class="mf-card mf-card-hover p-4 d-block text-decoration-none text-dark h-100">
+      <div class="mf-brand-mark mb-3"><i class="bi bi-box-arrow-in-right"></i></div>
+      <h5 class="fw-bold">Entry Gate Scanner</h5>
+      <p class="small text-muted mb-0">Validate incoming QR tickets and open station entry flaps.</p>
+    </a>
+  </div>
+  <div class="col-md-4">
+    <a href="{% url 'afc:exit_gate' %}?station_id={{ station.station_id }}" class="mf-card mf-card-hover p-4 d-block text-decoration-none text-dark h-100">
+      <div class="mf-brand-mark mb-3"><i class="bi bi-box-arrow-right"></i></div>
+      <h5 class="fw-bold">Exit Gate Scanner</h5>
+      <p class="small text-muted mb-0">Complete journeys, compute duration, and resolve destination mismatches.</p>
+    </a>
+  </div>
+  <div class="col-md-4">
+    <a href="{% url 'afc:gate_monitor' %}?station_id={{ station.station_id }}" class="mf-card mf-card-hover p-4 d-block text-decoration-none text-dark h-100">
+      <div class="mf-brand-mark mb-3"><i class="bi bi-cpu-fill"></i></div>
+      <h5 class="fw-bold">Gate Controller Simulator</h5>
+      <p class="small text-muted mb-0">Monitor hardware-ready gate states, counters, lock, and maintenance mode.</p>
+    </a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="mf-card p-4 h-100">
+      <h5 class="fw-bold mb-3">Station Gates ({{ gates|length }})</h5>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Gate</th>
+              <th>Type</th>
+              <th>Status</th>
+              <th>Counters</th>
+              <th>Last Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for g in gates %}
+            <tr>
+              <td class="fw-bold">{{ g.gate_code }}</td>
+              <td>{{ g.gate_type }}</td>
+              <td><span class="badge-status status-{{ g.status }}">{{ g.get_status_display }}</span></td>
+              <td class="tabular-nums">In: {{ g.entry_counter }} / Out: {{ g.exit_counter }}</td>
+              <td><span class="badge-status status-{{ g.last_validation_result }}">{{ g.last_validation_result }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="mf-card p-4 h-100">
+      <h5 class="fw-bold mb-3">Open / Unresolved Journeys</h5>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Ticket</th>
+              <th>Booked</th>
+              <th>Entry</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for j in unresolved_journeys %}
+            <tr>
+              <td class="fw-semibold tabular-nums">{{ j.ticket.ticket_reference }}</td>
+              <td>{{ j.booked_source.station_code }} &rarr; {{ j.booked_destination.station_code }}</td>
+              <td>{{ j.actual_entry_station.station_code|default:"—" }}</td>
+              <td><span class="badge-status status-{{ j.status }}">{{ j.get_status_display }}</span></td>
+              <td>
+                <a href="{% url 'afc:exit_gate' %}?station_id={{ station.station_id }}" class="btn btn-xs btn-mf-outline py-0 px-2 small">Resolve</a>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No open journey exceptions.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

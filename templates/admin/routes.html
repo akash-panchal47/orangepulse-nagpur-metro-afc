@@ -1,0 +1,77 @@
+{% extends 'layouts/portal_base.html' %}
+{% block title %}Metro Routes{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3 border-bottom">
+  <div>
+    <span class="badge bg-navy text-aqua mb-1 op-mono">CORRIDOR TOPOLOGY</span>
+    <h3 class="fw-bold mb-0">Nagpur Metro Routes &amp; Line Sequence</h3>
+    <p class="text-muted small mb-0">Configure Orange &amp; Aqua lines, interchange hubs, and cumulative station distances</p>
+  </div>
+  <a href="{% url 'live_screen' %}" class="btn btn-sm btn-aqua">
+    <i class="bi bi-broadcast me-1"></i>View Live Schematic
+  </a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="mf-card p-4">
+      <h5 class="fw-bold mb-3">Create Metro Route</h5>
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Route Name</label>
+          {{ form.route_name }}
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Route Code</label>
+          {{ form.route_code }}
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Line Color</label>
+          {{ form.line_color }}
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Description</label>
+          {{ form.description }}
+        </div>
+        <div class="form-check mb-3">
+          {{ form.is_active }} <label class="form-check-label small">Active Route</label>
+        </div>
+        <button type="submit" class="btn btn-mf w-100">Save Route</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="row g-3">
+      {% for r in routes %}
+      <div class="col-12">
+        <div class="mf-card p-4" style="border-top: 4px solid {{ r.line_color }};">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="d-flex align-items-center gap-2">
+              <span class="rounded-circle d-inline-block" style="width:14px;height:14px;background:{{ r.line_color }};"></span>
+              <h5 class="fw-bold mb-0">{{ r.route_name }}</h5>
+              <span class="badge bg-navy text-white op-mono">{{ r.route_code }}</span>
+              {% if not r.is_active %}<span class="badge bg-danger">Inactive</span>{% endif %}
+            </div>
+            <a href="{% url 'dashboard:route_detail' r.id %}" class="btn btn-sm btn-mf-outline">
+              <i class="bi bi-list-ol me-1"></i>Manage Stations ({{ r.route_stations.count }})
+            </a>
+          </div>
+          <p class="small text-muted mb-3">{{ r.description }}</p>
+          <div class="d-flex flex-wrap align-items-center gap-2 small">
+            {% for rs in r.route_stations.all %}
+              <span class="badge bg-light text-dark border op-mono">{{ rs.sequence_number }}. {{ rs.station.station_name }}</span>
+              {% if not forloop.last %}<i class="bi bi-arrow-right text-muted"></i>{% endif %}
+            {% empty %}
+              <span class="text-muted">No stations assigned to this route yet.</span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

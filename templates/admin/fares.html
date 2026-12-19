@@ -1,0 +1,108 @@
+{% extends 'layouts/portal_base.html' %}
+{% block title %}Fare Rules &amp; Promos{% endblock %}
+
+{% block content %}
+<div class="pb-3 mb-3 border-bottom">
+  <h3 class="fw-bold mb-0">Configurable Fare Rules, Overstay &amp; Promos</h3>
+  <p class="text-muted small mb-0">Configure base fares, return/wallet discounts, paid-area overstay limits, and promo codes</p>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="mf-card p-3">
+      <h6 class="fw-bold mb-3">Create Fare Rule</h6>
+      <form method="post">
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="mb-2">
+          {% if field.field.widget.input_type == 'checkbox' %}
+          <div class="form-check my-2">{{ field }} <label class="form-check-label small fw-semibold">{{ field.label }}</label></div>
+          {% else %}
+          <label class="form-label small fw-semibold mb-1">{{ field.label }}</label>
+          {{ field }}
+          {% endif %}
+          {% if field.errors %}<div class="text-danger small">{{ field.errors.0 }}</div>{% endif %}
+        </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-mf btn-sm w-100 mt-2">Save Fare Rule</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="mf-card overflow-hidden mb-3">
+      <div class="p-2 px-3 bg-light border-bottom fw-bold small">Configured Fare Rules</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Rule</th>
+              <th>Min / Hop</th>
+              <th>Return / Wallet Off</th>
+              <th>Overstay Limit</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in rules %}
+            <tr>
+              <td class="fw-bold">{{ r.name }}</td>
+              <td class="tabular-nums">₹{{ r.minimum_fare }} / +₹{{ r.per_station_rate }}</td>
+              <td class="tabular-nums">{{ r.return_discount_percent }}% / {{ r.wallet_discount_percent }}%</td>
+              <td class="tabular-nums">{{ r.max_journey_minutes }}m (₹{{ r.overstay_penalty_per_hour }}/hr)</td>
+              <td>
+                {% if r.is_active %}<span class="badge bg-success-subtle text-success">Active</span>
+                {% else %}<span class="badge bg-secondary-subtle text-secondary">Inactive</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-md-5">
+        <div class="mf-card p-3">
+          <h6 class="fw-bold mb-2">Add Promo Code</h6>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="promo">
+            {% for field in promo_form %}
+            <div class="mb-2">
+              {% if field.field.widget.input_type == 'checkbox' %}
+              <div class="form-check">{{ field }} <label class="form-check-label small">{{ field.label }}</label></div>
+              {% else %}
+              <label class="form-label small fw-semibold mb-1">{{ field.label }}</label>
+              {{ field }}
+              {% endif %}
+            </div>
+            {% endfor %}
+            <button type="submit" class="btn btn-mf-outline btn-sm w-100">Create Promo</button>
+          </form>
+        </div>
+      </div>
+      <div class="col-md-7">
+        <div class="mf-card overflow-hidden h-100">
+          <div class="p-2 px-3 bg-light border-bottom fw-bold small">Active Promo Codes</div>
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light"><tr><th>Code</th><th>Discount</th><th>Max</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for p in promos %}
+              <tr>
+                <td class="fw-bold">{{ p.code }}</td>
+                <td>{{ p.discount_percent }}%</td>
+                <td>₹{{ p.max_discount_amount }}</td>
+                <td>{% if p.is_active %}<span class="badge bg-success-subtle text-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-3">No promo codes yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

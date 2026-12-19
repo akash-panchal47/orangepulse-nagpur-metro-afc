@@ -1,0 +1,485 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Book Metro Ticket{% endblock %}
+
+{% block content %}
+<div class="container py-4 pb-5 mb-5 mb-lg-0">
+  <!-- 4-Step Journey Progress Stepper -->
+  <div class="mf-stepper mb-3 overflow-auto pb-1 mf-animate-in">
+    <div class="mf-step active">
+      <span class="step-num">1</span>
+      <span>Route &amp; Trip Type</span>
+    </div>
+    <div class="mf-step">
+      <span class="step-num">2</span>
+      <span>Wallet / Demo Pay</span>
+    </div>
+    <div class="mf-step">
+      <span class="step-num">3</span>
+      <span>QR E-Ticket</span>
+    </div>
+    <div class="mf-step">
+      <span class="step-num">4</span>
+      <span>AFC Entry &amp; Exit</span>
+    </div>
+  </div>
+
+  {% if recent_routes %}
+  <div class="mf-card p-2 px-3 mb-3 d-flex flex-wrap align-items-center gap-2">
+    <span class="text-muted fw-bold text-uppercase" style="font-size:0.7rem;"><i class="bi bi-arrow-repeat text-mf me-1"></i>Repeat Recent:</span>
+    {% for rt in recent_routes %}
+    <button type="button" class="btn btn-xs btn-light border repeat-route-btn"
+      data-src="{{ rt.source_station_id }}"
+      data-dst="{{ rt.destination_station_id }}"
+      data-trip="{{ rt.trip_type }}">
+      {{ rt.source_station.station_code }} &rarr; {{ rt.destination_station.station_code }}
+      {% if rt.trip_type == 'RETURN' %}<span class="text-mf fw-bold">(2-Way)</span>{% endif %}
+    </button>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="row g-3">
+    <div class="col-lg-7 mf-animate-in mf-delay-1">
+      <div class="mf-card p-3 p-md-4">
+        <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+          <span class="mf-brand-mark"><i class="bi bi-ticket-perforated-fill"></i></span>
+          <div>
+            <h4 class="fw-bold mb-0">Book Nagpur Metro Ticket</h4>
+            <p class="text-muted mb-0" style="font-size:0.78rem;">Choose One-Way (Jana) or Round Trip (Jana + Aana) across Orange &amp; Aqua Lines</p>
+          </div>
+        </div>
+
+        <form method="post" id="bookTicketForm" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+          <div class="alert alert-danger small">
+            {% for err in form.non_field_errors %}{{ err }}{% endfor %}
+          </div>
+          {% endif %}
+
+          <!-- Trip Type Selector -->
+          <div class="mb-3">
+            <label class="form-label fw-semibold small mb-1">Trip Type</label>
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="mf-pay-option d-flex align-items-center gap-2 w-100 h-100">
+                  <input type="radio" name="trip_type" value="SINGLE" class="form-check-input mt-0 trip-radio" {% if form.trip_type.value != 'RETURN' %}checked{% endif %}>
+                  <div>
+                    <div class="fw-bold small">One-Way (Jana)</div>
+                    <div class="text-muted" style="font-size:0.7rem;">Single Entry &amp; Exit</div>
+                  </div>
+                </label>
+              </div>
+              <div class="col-6">
+                <label class="mf-pay-option d-flex align-items-center gap-2 w-100 h-100">
+                  <input type="radio" name="trip_type" value="RETURN" class="form-check-input mt-0 trip-radio" {% if form.trip_type.value == 'RETURN' %}checked{% endif %}>
+                  <div>
+                    <div class="fw-bold small">Round Trip (Jana + Aana) <span class="badge bg-success ms-1">Save 10%</span></div>
+                    <div class="text-muted" style="font-size:0.7rem;">Same QR works both ways</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Line-Aware Searchable Station Selectors -->
+          <div class="row g-2 mb-2">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small mb-1" for="id_source_station">
+                <i class="bi bi-record-circle text-mf me-1"></i>Origin Station
+              </label>
+              {{ form.source_station }}
+              {% if form.source_station.errors %}<div class="text-danger small mt-1">{{ form.source_station.errors.0 }}</div>{% endif %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small mb-1" for="id_destination_station">
+                <i class="bi bi-geo-alt-fill text-success me-1"></i>Destination Station
+              </label>
+              {{ form.destination_station }}
+              {% if form.destination_station.errors %}<div class="text-danger small mt-1">{{ form.destination_station.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="text-muted" style="font-size:0.74rem;">Valid until 11:59 PM on selected journey date</span>
+            <button type="button" class="btn btn-xs btn-light border mf-swap-btn px-2" id="swapStationsBtn">
+              <i class="bi bi-arrow-left-right me-1"></i>Swap
+            </button>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small mb-1" for="id_journey_date">Journey Date</label>
+              {{ form.journey_date }}
+              {% if form.journey_date.errors %}<div class="text-danger small mt-1">{{ form.journey_date.errors.0 }}</div>{% endif %}
+            </div>
+
+            <div class="col-md-3">
+              <label class="form-label fw-semibold small mb-1" for="id_passenger_count">Passengers</label>
+              {{ form.passenger_count }}
+              {% if form.passenger_count.errors %}<div class="text-danger small mt-1">{{ form.passenger_count.errors.0 }}</div>{% endif %}
+            </div>
+
+            <div class="col-md-5">
+              <label class="form-label fw-semibold small mb-1" for="id_promo_code">Promo Code</label>
+              <div class="input-group input-group-sm">
+                {{ form.promo_code }}
+                <button type="button" id="applyPromoBtn" class="btn btn-mf-outline">Apply</button>
+              </div>
+              <div class="text-muted" style="font-size:0.7rem;">Try: <code>NAGPUR10</code> or <code>MAHA10</code></div>
+            </div>
+          </div>
+
+          {% if not user.is_authenticated %}
+          <div class="p-2 px-3 bg-aqua-soft border border-info border-opacity-25 rounded-3 mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="fw-bold small text-aqua-dark"><i class="bi bi-lightning-charge-fill me-1"></i>Instant Guest Booking (No Login Required)</span>
+              <a href="{% url 'tickets:find' %}" class="small fw-semibold text-decoration-none">Already booked? Find Ticket &rarr;</a>
+            </div>
+            <div class="row g-2">
+              <div class="col-md-6">
+                {{ form.guest_name }}
+              </div>
+              <div class="col-md-6">
+                {{ form.guest_phone }}
+              </div>
+            </div>
+          </div>
+          {% endif %}
+
+          <div id="clientValidationAlert" class="alert alert-warning mt-2 d-none small"></div>
+
+          <div class="d-grid mt-3">
+            <button type="submit" class="btn btn-mf" id="confirmBookingBtn">
+              <i class="bi bi-shield-check me-2"></i>Confirm Booking &amp; Proceed to Payment
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Route & Fare Analysis Panel -->
+    <div class="col-lg-5 mf-animate-in mf-delay-2">
+      <div class="mf-card p-3 p-md-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+          <h6 class="fw-bold mb-0"><i class="bi bi-calculator text-mf me-1"></i>Route, ETA &amp; Fare Breakdown</h6>
+          <span id="fareCapBadge" class="badge bg-success-subtle text-success d-none">Max Fare Capped</span>
+        </div>
+
+        <div id="fareLoading" class="text-center py-5 d-none">
+          <div class="spinner-border spinner-border-sm text-mf" role="status"></div>
+          <p class="small text-muted mt-2 mb-0">Analyzing corridor, train ETA &amp; discounts...</p>
+        </div>
+
+        <div id="fareEmptyState" class="text-center py-5 text-muted">
+          <i class="bi bi-signpost-2 display-6 d-block mb-2 opacity-50"></i>
+          <p class="small mb-0">Select origin and destination to see next train ETA, stops, return savings, and Smart Wallet pricing.</p>
+        </div>
+
+        <div id="fareResultBox" class="d-none">
+          <!-- Train ETA & Travel Time Strip -->
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <div class="p-2 bg-light border">
+                <div class="text-muted" style="font-size:0.68rem;">NEXT METRO IN</div>
+                <div class="fw-bold text-success tabular-nums" style="font-size:0.86rem;"><i class="bi bi-clock me-1"></i><span id="resNextTrain"></span> min</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-2 bg-light border">
+                <div class="text-muted" style="font-size:0.68rem;">EST. TRAVEL TIME</div>
+                <div class="fw-bold text-dark tabular-nums" style="font-size:0.86rem;"><i class="bi bi-stopwatch me-1 text-mf"></i>~<span id="resEstMins"></span> min</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-2 bg-light border mb-2">
+            <div class="fw-bold text-dark" style="font-size:0.8rem;" id="resRouteSummary"></div>
+            <div class="text-muted" style="font-size:0.72rem;">
+              <span id="resHops"></span> stops &bull; <span id="resDistance"></span> km &bull; <span id="resTransfers"></span> transfer(s)
+            </div>
+          </div>
+
+          <!-- Colored Segment Timeline -->
+          <div class="mb-2">
+            <div id="resSegmentTimeline" class="mf-route-timeline" style="font-size:0.76rem;"></div>
+          </div>
+
+          <ul class="list-group list-group-flush mb-2" style="font-size:0.78rem;">
+            <li class="list-group-item d-flex justify-content-between px-0 py-1">
+              <span>One-Way Fare / Pax (Base ₹<span id="bdBase"></span> + <span id="bdExtraHops"></span> hops ₹<span id="bdHopCharge"></span>)</span>
+              <span class="tabular-nums fw-semibold">₹<span id="resUnitFare"></span></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between px-0 py-1 d-none" id="bdDistRow">
+              <span>Distance Charge</span>
+              <span class="tabular-nums fw-semibold">₹<span id="bdDistCharge"></span></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between px-0 py-1 d-none" id="bdTransferRow">
+              <span>Transfer Surcharge</span>
+              <span class="tabular-nums fw-semibold">₹<span id="bdTransferCharge"></span></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between px-0 py-1">
+              <span>Gross Fare (<span id="resTripLabel"></span> &times; <span id="resPaxCount"></span> Pax)</span>
+              <span class="tabular-nums fw-semibold">₹<span id="resGrossFare"></span></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between px-0 py-1 text-success d-none" id="bdReturnDiscRow">
+              <span>Round-Trip Discount</span>
+              <span class="tabular-nums fw-semibold">-₹<span id="resReturnDisc"></span></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between px-0 py-1 text-success d-none" id="bdPromoDiscRow">
+              <span>Promo Discount (<span id="resPromoApplied"></span>)</span>
+              <span class="tabular-nums fw-semibold">-₹<span id="resPromoDisc"></span></span>
+            </li>
+          </ul>
+
+          <div class="p-3 bg-navy text-white d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <div class="opacity-75" style="font-size:0.72rem;">Total Standard Payable</div>
+              <div class="text-mf" style="font-size:0.72rem;" id="resRuleName"></div>
+            </div>
+            <div class="fs-4 fw-bold tabular-nums">₹<span id="resTotalFare"></span></div>
+          </div>
+
+          <div class="p-2 bg-mf-soft border border-warning d-flex justify-content-between align-items-center" style="font-size:0.78rem;">
+            <span><i class="bi bi-wallet2 text-mf-dark me-1"></i><strong>Smart Wallet Price (<span id="resWalletPct"></span>% Off):</strong></span>
+            <span class="fw-bold text-mf-dark tabular-nums">₹<span id="resWalletPayable"></span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile Sticky Fare Bar -->
+<div id="mobileFareBar" class="mf-mobile-fare-bar d-lg-none d-none px-3 py-2">
+  <div class="d-flex justify-content-between align-items-center">
+    <div>
+      <div style="font-size:0.72rem;" class="opacity-75">Total Fare (<span id="mobPax">1</span> Pax)</div>
+      <div class="fw-bold fs-6 tabular-nums text-mf">₹<span id="mobTotal">0.00</span></div>
+    </div>
+    <button type="button" class="btn btn-mf btn-sm px-3" id="mobileProceedBtn">
+      Proceed to Pay &rarr;
+    </button>
+  </div>
+</div>
+{{ stations_line_data|json_script:"book-stations-lines" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/station_picker.js' %}?v=3.0"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const srcEl = document.getElementById('id_source_station');
+  const dstEl = document.getElementById('id_destination_station');
+  const stationsLineEl = document.getElementById('book-stations-lines');
+  if (stationsLineEl && window.OrangeStationPicker) {
+    const stationsData = JSON.parse(stationsLineEl.textContent);
+    OrangeStationPicker.attach(srcEl, stationsData, { placeholder: 'Search Origin (Aqua / Orange)...' });
+    OrangeStationPicker.attach(dstEl, stationsData, { pairedOriginSelect: srcEl, placeholder: 'Search Destination...' });
+  }
+  const dateEl = document.getElementById('id_journey_date');
+  const paxEl = document.getElementById('id_passenger_count');
+  const promoEl = document.getElementById('id_promo_code');
+  const applyPromoBtn = document.getElementById('applyPromoBtn');
+  const quickFilter = document.getElementById('stationQuickFilter');
+  const swapBtn = document.getElementById('swapStationsBtn');
+  const alertBox = document.getElementById('clientValidationAlert');
+  const loadingBox = document.getElementById('fareLoading');
+  const emptyBox = document.getElementById('fareEmptyState');
+  const resultBox = document.getElementById('fareResultBox');
+  const submitBtn = document.getElementById('confirmBookingBtn');
+  const mobileBar = document.getElementById('mobileFareBar');
+  const mobileProceedBtn = document.getElementById('mobileProceedBtn');
+  const formEl = document.getElementById('bookTicketForm');
+
+  if (dateEl && !dateEl.min) dateEl.min = '{{ today_iso }}';
+
+  const originalSrcOptions = Array.from(srcEl.options).map(o => ({ value: o.value, text: o.text }));
+  const originalDstOptions = Array.from(dstEl.options).map(o => ({ value: o.value, text: o.text }));
+
+  if (quickFilter) {
+    quickFilter.addEventListener('input', function () {
+      const q = quickFilter.value.trim().toLowerCase();
+      [ [srcEl, originalSrcOptions], [dstEl, originalDstOptions] ].forEach(([sel, orig]) => {
+        const cur = sel.value;
+        sel.innerHTML = '';
+        orig.forEach(opt => {
+          if (!opt.value || !q || opt.text.toLowerCase().includes(q) || opt.value === cur) {
+            const el = document.createElement('option');
+            el.value = opt.value;
+            el.textContent = opt.text;
+            sel.appendChild(el);
+          }
+        });
+        sel.value = cur;
+      });
+    });
+  }
+
+  function getSelectedTripType() {
+    const checked = document.querySelector('input[name="trip_type"]:checked');
+    return checked ? checked.value : 'SINGLE';
+  }
+
+  function renderTimeline(segments) {
+    const timeline = document.getElementById('resSegmentTimeline');
+    timeline.innerHTML = '';
+    (segments || []).forEach((seg, segIdx) => {
+      const color = seg.line_color || '#F28C28';
+      if (segIdx > 0) {
+        const badge = document.createElement('div');
+        badge.className = 'badge bg-warning-subtle text-dark border mb-1';
+        badge.innerHTML = `<i class="bi bi-arrow-left-right me-1 text-mf"></i>Transfer at ${MetroFlow.escapeHtml(seg.stations[0].station_name)} to ${MetroFlow.escapeHtml(seg.route_name)}`;
+        timeline.appendChild(badge);
+      }
+      seg.stations.forEach((st, idx) => {
+        const node = document.createElement('div');
+        node.className = 'mf-route-node';
+        node.style.setProperty('--node-color', color);
+        const isTerminal = (segIdx === 0 && idx === 0) || (segIdx === segments.length - 1 && idx === seg.stations.length - 1);
+        node.innerHTML = `
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="${isTerminal ? 'fw-bold text-dark' : 'text-secondary'}">
+              ${MetroFlow.escapeHtml(st.station_name)} (${MetroFlow.escapeHtml(st.station_code)})
+            </span>
+            <span class="badge" style="background:${color}22;color:${color};font-size:0.65rem;">${MetroFlow.escapeHtml(seg.route_code)}</span>
+          </div>
+        `;
+        timeline.appendChild(node);
+      });
+    });
+  }
+
+  async function refreshFare() {
+    alertBox.classList.add('d-none');
+    mobileBar.classList.add('d-none');
+
+    const src = srcEl.value;
+    const dst = dstEl.value;
+    const pax = parseInt(paxEl.value || '1', 10);
+    const tripType = getSelectedTripType();
+    const promo = promoEl ? promoEl.value.trim() : '';
+
+    if (!src || !dst) {
+      emptyBox.classList.remove('d-none');
+      resultBox.classList.add('d-none');
+      return;
+    }
+    if (src === dst) {
+      emptyBox.classList.remove('d-none');
+      resultBox.classList.add('d-none');
+      alertBox.textContent = 'Origin and destination stations cannot be the same.';
+      alertBox.classList.remove('d-none');
+      return;
+    }
+
+    emptyBox.classList.add('d-none');
+    resultBox.classList.add('d-none');
+    loadingBox.classList.remove('d-none');
+
+    const res = await MetroFlow.apiFetch('/api/fares/calculate/', {
+      method: 'POST',
+      body: JSON.stringify({
+        source_station_id: parseInt(src, 10),
+        destination_station_id: parseInt(dst, 10),
+        passenger_count: pax,
+        trip_type: tripType,
+        promo_code: promo
+      })
+    });
+
+    loadingBox.classList.add('d-none');
+
+    if (!res.ok) {
+      emptyBox.classList.remove('d-none');
+      alertBox.textContent = res.data.error || 'Could not calculate fare.';
+      alertBox.classList.remove('d-none');
+      return;
+    }
+
+    const d = res.data;
+    document.getElementById('resNextTrain').textContent = d.next_train_mins;
+    document.getElementById('resEstMins').textContent = d.estimated_minutes;
+    document.getElementById('resRouteSummary').textContent = d.route_summary;
+    document.getElementById('resHops').textContent = d.station_hops;
+    document.getElementById('resDistance').textContent = d.distance_km;
+    document.getElementById('resTransfers').textContent = d.transfers_count;
+    document.getElementById('bdBase').textContent = d.breakdown.base_fare;
+    document.getElementById('bdExtraHops').textContent = d.breakdown.extra_hops;
+    document.getElementById('bdHopCharge').textContent = d.breakdown.hop_charge;
+    document.getElementById('resUnitFare').textContent = d.unit_fare;
+    document.getElementById('resTripLabel').textContent = d.trip_type === 'RETURN' ? '2-Way Return' : '1-Way';
+    document.getElementById('resPaxCount').textContent = d.passenger_count;
+    document.getElementById('resGrossFare').textContent = d.gross_fare;
+    document.getElementById('resTotalFare').textContent = d.total_fare;
+    document.getElementById('resRuleName').textContent = d.breakdown.rule_name;
+    document.getElementById('resWalletPct').textContent = d.wallet_discount_percent;
+    document.getElementById('resWalletPayable').textContent = d.wallet_payable;
+
+    document.getElementById('bdReturnDiscRow').classList.toggle('d-none', parseFloat(d.return_discount) <= 0);
+    document.getElementById('resReturnDisc').textContent = d.return_discount;
+
+    document.getElementById('bdPromoDiscRow').classList.toggle('d-none', parseFloat(d.promo_discount) <= 0);
+    document.getElementById('resPromoApplied').textContent = d.promo_code;
+    document.getElementById('resPromoDisc').textContent = d.promo_discount;
+
+    document.getElementById('bdDistRow').classList.toggle('d-none', parseFloat(d.breakdown.distance_charge) <= 0);
+    document.getElementById('bdDistCharge').textContent = d.breakdown.distance_charge;
+    document.getElementById('bdTransferRow').classList.toggle('d-none', parseFloat(d.breakdown.transfer_charge) <= 0);
+    document.getElementById('bdTransferCharge').textContent = d.breakdown.transfer_charge;
+
+    document.getElementById('fareCapBadge').classList.toggle('d-none', !d.breakdown.max_capped);
+
+    renderTimeline(d.segments);
+    resultBox.classList.remove('d-none');
+
+    document.getElementById('mobPax').textContent = d.passenger_count;
+    document.getElementById('mobTotal').textContent = d.total_fare;
+    mobileBar.classList.remove('d-none');
+  }
+
+  swapBtn.addEventListener('click', function () {
+    swapBtn.classList.toggle('swapped');
+    const tmp = srcEl.value;
+    srcEl.value = dstEl.value;
+    dstEl.value = tmp;
+    refreshFare();
+  });
+
+  document.querySelectorAll('.repeat-route-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      srcEl.value = btn.dataset.src;
+      dstEl.value = btn.dataset.dst;
+      const radio = document.querySelector(`input[name="trip_type"][value="${btn.dataset.trip}"]`);
+      if (radio) radio.checked = true;
+      refreshFare();
+    });
+  });
+
+  [srcEl, dstEl, paxEl].forEach(el => {
+    el.addEventListener('change', refreshFare);
+    el.addEventListener('input', refreshFare);
+  });
+  document.querySelectorAll('.trip-radio').forEach(r => r.addEventListener('change', refreshFare));
+  if (applyPromoBtn) applyPromoBtn.addEventListener('click', refreshFare);
+
+  formEl.addEventListener('submit', function (e) {
+    if (!srcEl.value || !dstEl.value || srcEl.value === dstEl.value) {
+      e.preventDefault();
+      alertBox.textContent = !srcEl.value || !dstEl.value
+        ? 'Please select both origin and destination stations.'
+        : 'Origin and destination stations cannot be the same.';
+      alertBox.classList.remove('d-none');
+      return;
+    }
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Creating Booking...';
+  });
+
+  if (mobileProceedBtn) mobileProceedBtn.addEventListener('click', () => formEl.requestSubmit());
+  if (srcEl.value && dstEl.value) refreshFare();
+});
+</script>
+{% endblock %}

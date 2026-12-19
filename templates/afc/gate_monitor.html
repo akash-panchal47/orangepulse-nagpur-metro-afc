@@ -1,0 +1,132 @@
+{% extends 'layouts/portal_base.html' %}
+{% block title %}AFC Gate Controller Simulator{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <span class="badge bg-mf text-white mb-1">HARDWARE-READY SOFTWARE SIMULATION</span>
+    <h2 class="fw-bold mb-0">AFC Gate Controller Monitor</h2>
+    <p class="text-muted small mb-0">Authenticated gate commands, ESP32-ready telemetry, passage sensor simulation &amp; maintenance lockouts</p>
+  </div>
+  {% if is_admin %}
+  <form method="get" class="d-flex align-items-center gap-2">
+    <select name="station_id" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">All Stations</option>
+      {% for st in stations %}
+      <option value="{{ st.station_id }}" {% if selected_station_id == st.station_id %}selected{% endif %}>{{ st.station_name }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+  {% for g in gates %}
+  <div class="col-md-6 col-xl-4">
+    <div class="afc-gate-housing state-{{ g.status }}" data-gate-id="{{ g.id }}">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <div>
+          <span class="badge bg-secondary bg-opacity-50 small">{{ g.station.station_code }} &bull; {{ g.gate_type }}</span>
+          <h5 class="fw-bold mt-1 mb-0">{{ g.gate_code }}</h5>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="afc-led"></span>
+          <span class="badge-status status-{{ g.status }} gate-status-text">{{ g.status }}</span>
+        </div>
+      </div>
+
+      <div class="afc-flap-lane my-2" style="height:64px;">
+        <div class="afc-flap afc-flap-left" style="height:38px;">{{ g.gate_type }}</div>
+        <div class="afc-flap afc-flap-right" style="height:38px;">GATE</div>
+      </div>
+
+      <div class="small text-secondary mb-2">
+        <div>Last Ticket: <strong class="text-white">{{ g.last_scanned_ticket.ticket_reference|default:"None" }}</strong></div>
+        <div>Last Result: <span class="fw-semibold text-light">{{ g.last_validation_result }}</span> {% if g.last_transaction_at %}({{ g.last_transaction_at|date:"H:i:s" }}){% endif %}</div>
+        <div>Counters: <strong class="text-white tabular-nums">In {{ g.entry_counter }} / Out {{ g.exit_counter }}</strong></div>
+        <div class="text-truncate">Node ID: <code class="text-mf">{{ g.hardware_node_id|default:"SIM-NODE" }}</code></div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-1 mt-3">
+        <button type="button" class="btn btn-xs btn-success gate-cmd-btn" data-gate="{{ g.id }}" data-cmd="OPEN">Open</button>
+        <button type="button" class="btn btn-xs btn-outline-light gate-cmd-btn" data-gate="{{ g.id }}" data-cmd="PASSAGE_SENSOR">Sensor/Close</button>
+        {% if g.status == 'LOCKED' %}
+        <button type="button" class="btn btn-xs btn-warning gate-cmd-btn" data-gate="{{ g.id }}" data-cmd="UNLOCK">Unlock</button>
+        {% else %}
+        <button type="button" class="btn btn-xs btn-outline-danger gate-cmd-btn" data-gate="{{ g.id }}" data-cmd="LOCK">Lock</button>
+        {% endif %}
+        {% if g.status == 'OUT_OF_SERVICE' %}
+        <button type="button" class="btn btn-xs btn-info gate-cmd-btn" data-gate="{{ g.id }}" data-cmd="MAINTENANCE_OFF">Exit Maint</button>
+        {% else %}
+        <button type="button" class="btn btn-xs btn-outline-warning gate-cmd-btn" data-gate="{{ g.id }}" data-cmd="MAINTENANCE_ON">Maint Mode</button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="mf-card p-4">
+  <h5 class="fw-bold mb-3">Recent Authenticated Gate Commands</h5>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Command ID</th>
+          <th>Gate</th>
+          <th>Command</th>
+          <th>Status</th>
+          <th>Issued By</th>
+          <th>Ticket</th>
+          <th>Time</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in recent_commands %}
+        <tr>
+          <td class="tabular-nums text-muted">{{ c.command_id|truncatechars:14 }}</td>
+          <td class="fw-bold">{{ c.gate.gate_code }}</td>
+          <td>{{ c.command_type }}</td>
+          <td><span class="badge bg-light text-dark border">{{ c.status }}</span></td>
+          <td>{{ c.issued_by.username }}</td>
+          <td>{{ c.ticket.ticket_reference|default:"Manual" }}</td>
+          <td>{{ c.created_at|date:"d M H:i:s" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-3">No gate commands issued yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.gate-cmd-btn').forEach(btn => {
+    btn.addEventListener('click', async function () {
+      const gateId = btn.dataset.gate;
+      const cmd = btn.dataset.cmd;
+      const idemKey = `ui-${gateId}-${cmd}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      btn.disabled = true;
+      const res = await MetroFlow.apiFetch(`/api/afc/gates/${gateId}/commands/`, {
+        method: 'POST',
+        body: JSON.stringify({
+          command_type: cmd,
+          idempotency_key: idemKey,
+          notes: `Issued via Gate Simulator Monitor (${cmd})`
+        })
+      });
+      if (res.ok) {
+        MetroFlow.showToast(res.data.message, 'success');
+        setTimeout(() => window.location.reload(), 400);
+      } else {
+        MetroFlow.showToast(res.data.error || 'Command rejected.', 'danger');
+        btn.disabled = false;
+      }
+    });
+  });
+});
+</script>
+{% endblock %}

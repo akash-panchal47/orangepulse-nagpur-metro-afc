@@ -1,0 +1,80 @@
+{# Streamlined Collapsible Obsidian Sidebar (6 Essential Admin Links) #}
+<aside class="mf-sidebar no-print" id="opSidebar">
+  <div class="d-flex align-items-center justify-content-between px-2 pb-2 mb-1 border-bottom border-secondary border-opacity-25">
+    <span class="sidebar-heading p-0 m-0">Control Rail</span>
+    <button type="button" id="opSidebarToggle" class="btn btn-xs btn-outline-secondary border-0 text-light" title="Collapse / Expand Sidebar">
+      <i class="bi bi-layout-sidebar-inset"></i>
+    </button>
+  </div>
+
+  {% if user.is_admin_role %}
+  <div class="sidebar-heading">Admin Control</div>
+  <nav class="nav flex-column">
+    <a class="nav-link {% if request.resolver_match.url_name == 'admin_home' %}active{% endif %}" href="{% url 'dashboard:admin_home' %}" title="Command Center">
+      <i class="bi bi-speedometer2"></i><span class="nav-label">Command Center</span>
+    </a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'tickets' %}active{% endif %}" href="{% url 'dashboard:tickets' %}" title="Tickets & 1-Click AFC">
+      <i class="bi bi-ticket-detailed-fill text-mf"></i><span class="nav-label">Tickets &amp; 1-Click AFC</span>
+    </a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'counter_ticket' %}active{% endif %}" href="{% url 'afc:counter_ticket' %}" title="Counter Ticket Desk">
+      <i class="bi bi-printer-fill text-aqua"></i><span class="nav-label">Counter Ticket Desk</span>
+    </a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'stations' or request.resolver_match.url_name == 'routes' or request.resolver_match.url_name == 'route_detail' %}active{% endif %}" href="{% url 'dashboard:stations' %}" title="Stations & Lines">
+      <i class="bi bi-geo-alt-fill"></i><span class="nav-label">Stations &amp; Lines</span>
+    </a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'fares' %}active{% endif %}" href="{% url 'dashboard:fares' %}" title="Fare Rules">
+      <i class="bi bi-cash-coin"></i><span class="nav-label">Fare Rules</span>
+    </a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'gate_monitor' or request.resolver_match.url_name == 'transactions' %}active{% endif %}" href="{% url 'afc:gate_monitor' %}" title="Gate Simulator & Logs">
+      <i class="bi bi-cpu-fill"></i><span class="nav-label">Gate Simulator &amp; Logs</span>
+    </a>
+  </nav>
+  {% elif user.is_afc_operator %}
+  <div class="sidebar-heading">AFC Station</div>
+  <nav class="nav flex-column">
+    <a class="nav-link {% if request.resolver_match.url_name == 'operator_console' %}active{% endif %}" href="{% url 'afc:operator_console' %}" title="Station Console">
+      <i class="bi bi-display"></i><span class="nav-label">Station Console</span>
+    </a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'counter_ticket' %}active{% endif %}" href="{% url 'afc:counter_ticket' %}" title="Counter Ticket Desk">
+      <i class="bi bi-printer-fill text-mf"></i><span class="nav-label">Counter Ticket Desk</span>
+    </a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'gate_monitor' %}active{% endif %}" href="{% url 'afc:gate_monitor' %}" title="Gate Simulator">
+      <i class="bi bi-cpu-fill"></i><span class="nav-label">Gate Simulator</span>
+    </a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'station_transactions' %}active{% endif %}" href="{% url 'afc:station_transactions' %}" title="Station Logs">
+      <i class="bi bi-list-check"></i><span class="nav-label">Station Logs</span>
+    </a>
+  </nav>
+  {% endif %}
+
+  <div class="mt-auto pt-3 border-top border-secondary border-opacity-25 small text-secondary px-2 sidebar-user-meta">
+    <div class="fw-semibold text-white">{{ user.get_full_name|default:user.username }}</div>
+    <div>Role: <span class="text-mf">{{ user.get_role_display }}</span></div>
+    {% if user.assigned_station %}
+    <div>Station: <span class="text-aqua">{{ user.assigned_station.station_name }}</span></div>
+    {% endif %}
+  </div>
+</aside>
+
+{# Mobile Offcanvas Sidebar #}
+<div class="offcanvas offcanvas-start bg-navy text-white no-print" tabindex="-1" id="mfMobileSidebar">
+  <div class="offcanvas-header border-bottom border-secondary border-opacity-25">
+    <h5 class="offcanvas-title fw-bold">Orange<span class="text-mf">Pulse</span> AFC</h5>
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body d-flex flex-column gap-1">
+    {% if user.is_admin_role %}
+    <a class="nav-link text-light py-2" href="{% url 'dashboard:admin_home' %}"><i class="bi bi-speedometer2 me-2"></i>Command Center</a>
+    <a class="nav-link text-light py-2" href="{% url 'dashboard:tickets' %}"><i class="bi bi-ticket-detailed-fill text-mf me-2"></i>Tickets &amp; 1-Click AFC</a>
+    <a class="nav-link text-light py-2" href="{% url 'afc:counter_ticket' %}"><i class="bi bi-printer-fill text-aqua me-2"></i>Counter Ticket Desk</a>
+    <a class="nav-link text-light py-2" href="{% url 'dashboard:stations' %}"><i class="bi bi-geo-alt-fill me-2"></i>Stations &amp; Lines</a>
+    <a class="nav-link text-light py-2" href="{% url 'dashboard:fares' %}"><i class="bi bi-cash-coin me-2"></i>Fare Rules</a>
+    <a class="nav-link text-light py-2" href="{% url 'afc:gate_monitor' %}"><i class="bi bi-cpu-fill me-2"></i>Gate Simulator</a>
+    {% elif user.is_afc_operator %}
+    <a class="nav-link text-light py-2" href="{% url 'afc:operator_console' %}"><i class="bi bi-display me-2"></i>Station Console</a>
+    <a class="nav-link text-light py-2" href="{% url 'afc:counter_ticket' %}"><i class="bi bi-printer-fill text-mf me-2"></i>Counter Ticket Desk</a>
+    <a class="nav-link text-light py-2" href="{% url 'afc:gate_monitor' %}"><i class="bi bi-cpu-fill me-2"></i>Gate Simulator</a>
+    <a class="nav-link text-light py-2" href="{% url 'afc:station_transactions' %}"><i class="bi bi-list-check me-2"></i>Station Logs</a>
+    {% endif %}
+  </div>
+</div>

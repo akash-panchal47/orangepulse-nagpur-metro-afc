@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% block title %}Journey History{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h2 class="fw-bold mb-0">Journey History</h2>
+      <p class="text-muted small mb-0">Track entry/exit gate scans, travel duration, and journey status</p>
+    </div>
+    <form method="get" class="d-flex flex-wrap gap-2">
+      <select name="status" class="form-select form-select-sm" style="width:auto;">
+        <option value="">All Statuses</option>
+        {% for val, label in status_choices %}
+        <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Ticket ID or station...">
+      <button type="submit" class="btn btn-sm btn-mf">Filter</button>
+    </form>
+  </div>
+
+  <div class="mf-card overflow-hidden">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th>Ticket ID</th>
+            <th>Booked Route</th>
+            <th>Entry Station &amp; Time</th>
+            <th>Exit Station &amp; Time</th>
+            <th>Duration</th>
+            <th>Fare</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for j in page_obj %}
+          <tr>
+            <td class="fw-bold tabular-nums">
+              <a href="{% url 'tickets:detail' j.ticket.ticket_reference %}" class="text-decoration-none text-mf-dark">
+                {{ j.ticket.ticket_reference }}
+              </a>
+            </td>
+            <td>{{ j.booked_source.station_code }} &rarr; {{ j.booked_destination.station_code }}</td>
+            <td>
+              {% if j.actual_entry_station %}
+                <span class="fw-semibold">{{ j.actual_entry_station.station_name }}</span><br>
+                <span class="text-muted">{{ j.entry_timestamp|date:"d M Y H:i:s" }}</span>
+              {% else %}
+                <span class="text-muted">Not entered</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if j.actual_exit_station %}
+                <span class="fw-semibold">{{ j.actual_exit_station.station_name }}</span><br>
+                <span class="text-muted">{{ j.exit_timestamp|date:"d M Y H:i:s"|default:"Hold / Pending" }}</span>
+              {% else %}
+                <span class="text-muted">Not exited</span>
+              {% endif %}
+            </td>
+            <td class="tabular-nums">{{ j.duration_display }}</td>
+            <td class="fw-bold tabular-nums">
+              ₹{{ j.ticket.total_fare }}
+              {% if j.excess_fare_paid > 0 %}
+              <div class="text-warning small">+₹{{ j.excess_fare_paid }} excess</div>
+              {% endif %}
+            </td>
+            <td><span class="badge-status status-{{ j.status }}">{{ j.get_status_display }}</span></td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="text-center py-5 text-muted">
+              <i class="bi bi-signpost-split display-5 d-block mb-2 opacity-50"></i>
+              No journey records found.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% include 'components/pagination.html' with page_obj=page_obj %}
+</div>
+{% endblock %}

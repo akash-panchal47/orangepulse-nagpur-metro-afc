@@ -1,0 +1,61 @@
+{% extends 'layouts/portal_base.html' %}
+{% block title %}Station Transactions{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h2 class="fw-bold mb-0">Station Gate Transactions</h2>
+    <p class="text-muted small mb-0">Real-time log of entry, exit, and exception validations</p>
+  </div>
+  <form method="get" class="d-flex flex-wrap gap-2">
+    <select name="type" class="form-select form-select-sm" style="width:auto;">
+      <option value="">All Types</option>
+      <option value="ENTRY" {% if type_filter == 'ENTRY' %}selected{% endif %}>Entry</option>
+      <option value="EXIT" {% if type_filter == 'EXIT' %}selected{% endif %}>Exit</option>
+      <option value="EXCEPTION_RESOLUTION" {% if type_filter == 'EXCEPTION_RESOLUTION' %}selected{% endif %}>Exception</option>
+    </select>
+    <select name="result" class="form-select form-select-sm" style="width:auto;">
+      <option value="">All Results</option>
+      <option value="SUCCESS" {% if result_filter == 'SUCCESS' %}selected{% endif %}>Success</option>
+      <option value="FAILED" {% if result_filter == 'FAILED' %}selected{% endif %}>Failed</option>
+    </select>
+    <button type="submit" class="btn btn-sm btn-mf">Filter</button>
+  </form>
+</div>
+
+<div class="mf-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Ref</th>
+          <th>Time</th>
+          <th>Station</th>
+          <th>Gate</th>
+          <th>Type</th>
+          <th>Ticket</th>
+          <th>Result</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tx in page_obj %}
+        <tr>
+          <td class="fw-semibold tabular-nums">{{ tx.transaction_ref }}</td>
+          <td>{{ tx.created_at|date:"d M Y H:i:s" }}</td>
+          <td>{{ tx.station.station_name }}</td>
+          <td>{{ tx.gate.gate_code }}</td>
+          <td>{{ tx.get_transaction_type_display }}</td>
+          <td class="tabular-nums">{{ tx.ticket.ticket_reference|default:"—" }}</td>
+          <td><span class="badge-status status-{{ tx.result }}">{{ tx.result }}</span></td>
+          <td class="text-muted">{{ tx.failure_reason|default:"Verified" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center py-4 text-muted">No station transactions recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include 'components/pagination.html' with page_obj=page_obj %}
+{% endblock %}

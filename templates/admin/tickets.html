@@ -1,0 +1,99 @@
+{% extends 'layouts/portal_base.html' %}
+{% block title %}Tickets &amp; 1-Click AFC Gates{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-3 border-bottom">
+  <div>
+    <span class="badge bg-navy text-aqua mb-1 op-mono">ADMIN TICKETS &amp; GATE OPERATIONS</span>
+    <h3 class="fw-bold mb-0">All Tickets &amp; 1-Click AFC Gate Control</h3>
+    <p class="text-muted small mb-0">Tap passengers through Entry &amp; Exit AFC gates directly without downloading or scanning QR images.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="get" class="d-flex flex-wrap gap-2">
+      <select name="status" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+        <option value="">All Statuses</option>
+        {% for val, label in status_choices %}
+        <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Ticket ID, commuter, station...">
+      <button class="btn btn-sm btn-mf" type="submit">Filter</button>
+    </form>
+    <a href="{% url 'afc:counter_ticket' %}" class="btn btn-sm btn-aqua">
+      <i class="bi bi-printer-fill me-1"></i>+ Counter QR
+    </a>
+  </div>
+</div>
+
+<div class="mf-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Ticket ID</th>
+          <th>Commuter</th>
+          <th>Route</th>
+          <th>Date</th>
+          <th>Fare</th>
+          <th>Status</th>
+          <th class="text-end">1-Click AFC Gate &amp; Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in page_obj %}
+        <tr>
+          <td class="fw-bold op-mono">{{ t.ticket_reference }}</td>
+          <td>
+            <div class="fw-semibold">{{ t.passenger_display_name }}</div>
+            <span class="badge bg-light text-dark border" style="font-size:0.62rem;">{{ t.get_booking_channel_display }}</span>
+          </td>
+          <td>
+            <span class="badge bg-navy text-white op-mono">{{ t.source_station.station_code }}</span>
+            &rarr;
+            <span class="badge bg-navy text-white op-mono">{{ t.destination_station.station_code }}</span>
+          </td>
+          <td>{{ t.journey_date|date:"d M Y" }}</td>
+          <td class="op-mono fw-semibold">₹{{ t.total_fare }}</td>
+          <td><span class="badge-status status-{{ t.status }}">{{ t.get_status_display }}</span></td>
+          <td class="text-end text-nowrap">
+            {% if t.status == 'BOOKED' or t.status == 'READY_FOR_RETURN' %}
+            <form method="post" action="{% url 'afc:quick_gate' %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="ticket_reference" value="{{ t.ticket_reference }}">
+              <input type="hidden" name="action" value="ENTRY">
+              <button type="submit" class="btn btn-xs btn-success fw-semibold" title="Simulate Entry Gate Open">
+                <i class="bi bi-box-arrow-in-right me-1"></i>Enter Gate
+              </button>
+            </form>
+            {% elif t.status == 'IN_PROGRESS' %}
+            <form method="post" action="{% url 'afc:quick_gate' %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="ticket_reference" value="{{ t.ticket_reference }}">
+              <input type="hidden" name="action" value="EXIT">
+              <input type="hidden" name="auto_resolve" value="1">
+              <button type="submit" class="btn btn-xs btn-warning text-dark fw-semibold" title="Simulate Exit Gate Open">
+                <i class="bi bi-box-arrow-right me-1"></i>Exit Gate
+              </button>
+            </form>
+            {% endif %}
+
+            <a href="{% url 'tickets:detail' t.ticket_reference %}" class="btn btn-xs btn-light border">Ticket</a>
+
+            {% if t.status == 'BOOKED' or t.status == 'PENDING_PAYMENT' %}
+            <form method="post" class="d-inline" onsubmit="return confirm('Cancel ticket {{ t.ticket_reference }}?');">
+              {% csrf_token %}
+              <input type="hidden" name="cancel_ref" value="{{ t.ticket_reference }}">
+              <button type="submit" class="btn btn-xs btn-outline-danger">Cancel</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-4 text-muted">No tickets found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include 'components/pagination.html' with page_obj=page_obj %}
+{% endblock %}

@@ -1,0 +1,147 @@
+{% extends 'layouts/portal_base.html' %}
+{% block title %}Turnstile Kiosk Simulator{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3 border-bottom">
+  <div>
+    <span class="badge bg-navy text-mf mb-1">UNIFIED SELF-SERVICE TURNSTILE KIOSK</span>
+    <h3 class="fw-bold mb-0">{{ station.station_name }} ({{ station.station_code }})</h3>
+    <p class="text-muted small mb-0">Simulate Entry &amp; Exit taps for One-Way and Return (Jana + Aana) tickets in one view</p>
+  </div>
+  {% if stations|length > 1 %}
+  <form method="get" class="d-flex align-items-center gap-2">
+    <label class="small fw-semibold">Station:</label>
+    <select name="station_id" class="form-select form-select-sm" onchange="this.form.submit()">
+      {% for st in stations %}
+      <option value="{{ st.station_id }}" {% if st.station_id == station.station_id %}selected{% endif %}>{{ st.station_name }} ({{ st.station_code }})</option>
+      {% endfor %}
+    </select>
+  </form>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="mf-card p-3">
+      <h6 class="fw-bold mb-2"><i class="bi bi-qr-code-scan text-mf me-1"></i>Kiosk Gate Action</h6>
+      <div class="row g-2 mb-2">
+        <div class="col-6">
+          <label class="form-label small fw-semibold mb-1">Entry Gate</label>
+          <select id="kioskEntryGate" class="form-select form-select-sm">
+            {% for g in entry_gates %}
+            <option value="{{ g.id }}">{{ g.gate_code }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold mb-1">Exit Gate</label>
+          <select id="kioskExitGate" class="form-select form-select-sm">
+            {% for g in exit_gates %}
+            <option value="{{ g.id }}">{{ g.gate_code }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label small fw-semibold mb-1">Ticket Reference or QR Payload</label>
+        <input type="text" id="kioskInput" class="form-control form-control-sm" placeholder="Enter MF-... or paste metroflow://afc/validate?t=...">
+      </div>
+
+      <div class="d-flex gap-2 mb-3">
+        <button type="button" id="kioskEntryBtn" class="btn btn-mf btn-sm flex-grow-1">
+          <i class="bi bi-box-arrow-in-right me-1"></i>Tap Entry Gate
+        </button>
+        <button type="button" id="kioskExitBtn" class="btn btn-navy btn-dark btn-sm flex-grow-1">
+          <i class="bi bi-box-arrow-right me-1"></i>Tap Exit Gate
+        </button>
+      </div>
+
+      <div id="kioskGateHousing" class="afc-gate-housing state-CLOSED mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold small">{{ station.station_code }} TURNSTILE</span>
+          <span class="d-flex align-items-center gap-2"><span class="afc-led"></span><span id="kioskGateLabel" class="small fw-bold">CLOSED</span></span>
+        </div>
+        <div class="afc-flap-lane" style="height:64px;">
+          <div class="afc-flap afc-flap-left" style="height:36px;">AFC</div>
+          <div class="afc-flap afc-flap-right" style="height:36px;">GATE</div>
+        </div>
+      </div>
+
+      <div id="kioskResult"></div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="mf-card p-3 h-100">
+      <h6 class="fw-bold mb-2">Active Tickets (Click to Fill Kiosk)</h6>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr><th>Ticket</th><th>Route</th><th>Type</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for t in active_tickets %}
+            <tr>
+              <td class="fw-bold tabular-nums">{{ t.ticket_reference }}</td>
+              <td>{{ t.source_station.station_code }} &rarr; {{ t.destination_station.station_code }}</td>
+              <td>{{ t.get_trip_type_display }}</td>
+              <td><span class="badge-status status-{{ t.status }}">{{ t.get_status_display }}</span></td>
+              <td class="text-end">
+                <button type="button" class="btn btn-xs btn-mf-outline fill-kiosk-btn" data-ref="{{ t.ticket_reference }}">Select</button>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center py-4 text-muted">No active tickets right now.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const inp = document.getElementById('kioskInput');
+  const housing = document.getElementById('kioskGateHousing');
+  const label = document.getElementById('kioskGateLabel');
+  const resBox = document.getElementById('kioskResult');
+
+  document.querySelectorAll('.fill-kiosk-btn').forEach(btn => {
+    btn.addEventListener('click', () => { inp.value = btn.dataset.ref; });
+  });
+
+  async function runKioskScan(mode) {
+    const val = inp.value.trim();
+    if (!val) { MetroFlow.showToast('Enter a ticket reference or QR payload.', 'warning'); return; }
+    const gateId = mode === 'ENTRY'
+      ? document.getElementById('kioskEntryGate').value
+      : document.getElementById('kioskExitGate').value;
+    const url = mode === 'ENTRY' ? '/api/afc/entry/validate/' : '/api/afc/exit/validate/';
+    const body = { gate_id: parseInt(gateId, 10), station_id: {{ station.station_id }} };
+    if (val.startsWith('metroflow://') || val.length > 35) body.qr_payload = val;
+    else body.ticket_reference = val;
+
+    const res = await MetroFlow.apiFetch(url, { method: 'POST', body: JSON.stringify(body) });
+    housing.classList.remove('state-CLOSED', 'state-OPEN', 'state-DENIED');
+    if (res.ok && res.data.granted) {
+      housing.classList.add('state-OPEN');
+      label.textContent = 'OPEN';
+      resBox.innerHTML = `<div class="alert alert-success py-2 small mb-0"><strong>${MetroFlow.escapeHtml(res.data.code)}:</strong> ${MetroFlow.escapeHtml(res.data.message)}</div>`;
+      setTimeout(() => { housing.classList.remove('state-OPEN'); housing.classList.add('state-CLOSED'); label.textContent = 'CLOSED'; }, 3000);
+    } else {
+      housing.classList.add('state-DENIED');
+      label.textContent = 'DENIED';
+      resBox.innerHTML = `<div class="alert alert-danger py-2 small mb-0"><strong>${MetroFlow.escapeHtml(res.data.code || 'DENIED')}:</strong> ${MetroFlow.escapeHtml(res.data.message || res.data.error)}</div>`;
+      setTimeout(() => { housing.classList.remove('state-DENIED'); housing.classList.add('state-CLOSED'); label.textContent = 'CLOSED'; }, 2000);
+    }
+  }
+
+  document.getElementById('kioskEntryBtn').addEventListener('click', () => runKioskScan('ENTRY'));
+  document.getElementById('kioskExitBtn').addEventListener('click', () => runKioskScan('EXIT'));
+});
+</script>
+{% endblock %}

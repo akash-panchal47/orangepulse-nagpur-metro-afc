@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+{% block title %}Register Passenger{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-10 col-xl-9 mf-animate-in">
+      <div class="mf-auth-shell row g-0">
+        <!-- Left Security Trust Panel -->
+        <div class="col-md-4 mf-auth-sidebar p-4 d-flex flex-column justify-content-between">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-3">
+              <span class="mf-brand-mark"><i class="bi bi-person-plus-fill"></i></span>
+              <div>
+                <div class="fw-bold text-white">Orange<span class="text-mf">Pulse</span> AFC</div>
+                <div style="font-size:0.72rem;" class="text-aqua">NAGPUR PASSENGER ONBOARDING</div>
+              </div>
+            </div>
+            <h5 class="fw-bold text-white mb-2">Smart Digital Pass Account</h5>
+            <p class="text-secondary mb-3" style="font-size:0.78rem;">
+              Register once to book Nagpur Metro QR tickets, track live trains across Orange &amp; Aqua lines, and manage your Smart Wallet.
+            </p>
+            <div class="p-2 border border-secondary border-opacity-25 bg-dark bg-opacity-25" style="font-size:0.74rem;">
+              <div class="fw-semibold text-mf mb-1"><i class="bi bi-shield-lock-fill me-1"></i>Password Policy</div>
+              <ul class="ps-3 mb-0 text-secondary">
+                <li>Minimum 8 characters</li>
+                <li>Mix uppercase, numbers &amp; symbols</li>
+                <li>Never stored in plaintext</li>
+              </ul>
+            </div>
+          </div>
+          <div class="pt-3 mt-3 border-top border-secondary border-opacity-25 text-secondary" style="font-size:0.72rem;">
+            Public signup strictly assigns the <strong>Passenger</strong> role.
+          </div>
+        </div>
+
+        <!-- Right Registration Form -->
+        <div class="col-md-8 p-4 p-md-5">
+          <div class="mb-3">
+            <span class="badge bg-mf-soft text-mf-dark mb-1">NEW PASSENGER</span>
+            <h4 class="fw-bold mb-0">Create Your OrangePulse Account</h4>
+          </div>
+
+          <form method="post" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger py-2 small">
+              {% for err in form.non_field_errors %}{{ err }}{% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small mb-1">Username</label>
+                {{ form.username }}
+                {% if form.username.errors %}<div class="text-danger small mt-1">{{ form.username.errors.0 }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small mb-1">Full Name</label>
+                {{ form.full_name }}
+                {% if form.full_name.errors %}<div class="text-danger small mt-1">{{ form.full_name.errors.0 }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small mb-1">Email Address</label>
+                {{ form.email }}
+                {% if form.email.errors %}<div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small mb-1">Phone Number</label>
+                {{ form.phone }}
+                {% if form.phone.errors %}<div class="text-danger small mt-1">{{ form.phone.errors.0 }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small mb-1">Password</label>
+                <div class="input-group input-group-sm">
+                  {{ form.password }}
+                  <button class="btn btn-light border toggle-pw-btn" type="button" data-target="{{ form.password.id_for_label }}">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+                <div class="mf-pw-strength-bar mt-1"><div class="mf-pw-strength-fill" id="pwStrengthFill"></div></div>
+                <div id="pwStrengthText" class="text-muted mt-1" style="font-size:0.72rem;">Enter at least 8 characters</div>
+                {% if form.password.errors %}<div class="text-danger small mt-1">{{ form.password.errors.0 }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small mb-1">Confirm Password</label>
+                <div class="input-group input-group-sm">
+                  {{ form.confirm_password }}
+                  <button class="btn btn-light border toggle-pw-btn" type="button" data-target="{{ form.confirm_password.id_for_label }}">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+                {% if form.confirm_password.errors %}<div class="text-danger small mt-1">{{ form.confirm_password.errors.0 }}</div>{% endif %}
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-mf w-100 mt-3">
+              <i class="bi bi-check-circle me-1"></i>Register &amp; Start Booking
+            </button>
+          </form>
+
+          <hr class="my-3">
+          <p class="text-center text-muted mb-0" style="font-size:0.8rem;">
+            Already registered? <a href="{% url 'accounts:login' %}" class="fw-semibold text-mf-dark text-decoration-none">Sign In</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.toggle-pw-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      const inp = document.getElementById(btn.dataset.target);
+      if (!inp) return;
+      const isPw = inp.type === 'password';
+      inp.type = isPw ? 'text' : 'password';
+      btn.innerHTML = isPw ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+    });
+  });
+
+  const pwInput = document.getElementById('{{ form.password.id_for_label }}');
+  const fill = document.getElementById('pwStrengthFill');
+  const txt = document.getElementById('pwStrengthText');
+  if (pwInput && fill && txt) {
+    pwInput.addEventListener('input', function () {
+      const v = pwInput.value || '';
+      let score = 0;
+      if (v.length >= 8) score++;
+      if (/[A-Z]/.test(v)) score++;
+      if (/[0-9]/.test(v)) score++;
+      if (/[^A-Za-z0-9]/.test(v)) score++;
+      const colors = ['#DC2626', '#F59E0B', '#0EA5E9', '#16A34A'];
+      const labels = ['Weak', 'Fair', 'Good', 'Strong'];
+      if (!v) {
+        fill.style.width = '0%';
+        txt.textContent = 'Enter at least 8 characters';
+        return;
+      }
+      fill.style.width = (score * 25) + '%';
+      fill.style.backgroundColor = colors[Math.max(0, score - 1)];
+      txt.textContent = 'Strength: ' + labels[Math.max(0, score - 1)];
+    });
+  }
+});
+</script>
+{% endblock %}
