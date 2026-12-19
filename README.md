@@ -28,6 +28,25 @@ A full-stack **Python Django + DRF + MySQL + Bootstrap 5** web application simul
 
 ---
 
+## Screenshots Showcase
+
+| Screen | Preview |
+|---|---|
+| **1. Home — Instant Fare & Next-Train Finder** | ![Home Hero](docs/screenshots/01_home_hero_fare_finder.png) |
+| **2. Interactive Nagpur Metro Schematic Map** | ![Nagpur Map](docs/screenshots/02_home_interactive_nagpur_map.png) |
+| **3. Live Metro PIS Screen & Coach Route Strip** | ![Live PIS Screen](docs/screenshots/03_live_metro_pis_screen.png) |
+| **4. Guest Booking & Aqua/Orange Line Picker** | ![Book Ticket](docs/screenshots/04_book_ticket_line_picker.png) |
+| **5. Clean UPI / Card / Wallet Checkout** | ![Payment Checkout](docs/screenshots/05_payment_checkout.png) |
+| **6. Compact QR Pass, Platform No. & 3-Coach Live Screen** | ![QR Ticket Live Screen](docs/screenshots/06_qr_ticket_live_screen.png) |
+| **7. Role-Verified Sign In & Quick Portal** | ![Login Portal](docs/screenshots/07_login_portal.png) |
+| **8. Laptop Admin Command Center & Chart.js** | ![Admin Command Center](docs/screenshots/08_admin_command_center.png) |
+| **9. Admin Tickets & 1-Click AFC Gate Control** | ![Admin Tickets](docs/screenshots/09_admin_tickets_1click_afc.png) |
+| **10. Sitabuldi 4-Platform Interchange Hub** | ![Sitabuldi Hub](docs/screenshots/10_sitabuldi_interchange_hub.png) |
+| **11. Walk-In Station Counter QR Desk** | ![Station Counter](docs/screenshots/11_station_counter_desk.png) |
+| **12. Hardware-Ready AFC Gate Simulator** | ![Gate Simulator](docs/screenshots/12_afc_gate_simulator.png) |
+
+---
+
 ## Setup Instructions
 
 ### 1. Python Virtual Environment & Dependencies
